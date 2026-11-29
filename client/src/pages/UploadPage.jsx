@@ -1,9 +1,7 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { CheckCircle2, FileVideo, RotateCcw, X } from 'lucide-react';
-import { uploadForAssessment } from '../api.js';
 import { useApp } from '../AppContext.jsx';
-import { describeError } from '../lib/errors.js';
+import { useAssessmentJob } from '../AssessmentJob.jsx';
 import { formatBytes } from '../lib/format.js';
 import Dropzone from '../components/Dropzone.jsx';
 import ErrorAlert from '../components/ErrorAlert.jsx';
@@ -11,79 +9,23 @@ import ProgressStages from '../components/ProgressStages.jsx';
 import ResultView from '../components/ResultView.jsx';
 
 export default function UploadPage() {
-  const { config, password, handleUnauthorized } = useApp();
-  const [file, setFile] = useState(null);
-  const [status, setStatus] = useState('idle'); // idle | working | done
-  const [stage, setStage] = useState('uploading');
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState(null);
+  const { config } = useApp();
+  const job = useAssessmentJob();
 
-  // Warn before closing the tab mid-assessment.
-  useEffect(() => {
-    if (status !== 'working') return undefined;
-    const warn = (e) => e.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [status]);
-
-  function selectFile(selected) {
-    setError(null);
-    const ext = `.${selected.name.split('.').pop()}`.toLowerCase();
-    if (!config.acceptedExtensions.includes(ext)) {
-      setError(describeError({ status: 415 }, config));
-      return;
-    }
-    if (selected.size > config.maxUploadMb * 1024 * 1024) {
-      setError(describeError({ status: 413 }, config));
-      return;
-    }
-    setFile(selected);
-  }
-
-  async function assess() {
-    setStatus('working');
-    setStage('uploading');
-    setUploadProgress(0);
-    setError(null);
-    try {
-      const data = await uploadForAssessment(file, password, {
-        onUploadProgress: setUploadProgress,
-        onStage: setStage,
-      });
-      setResult(data);
-      setStatus('done');
-    } catch (err) {
-      if (err.status === 401) {
-        handleUnauthorized();
-        return;
-      }
-      setError(describeError(err, config));
-      setStatus('idle');
-    }
-  }
-
-  function reset() {
-    setFile(null);
-    setResult(null);
-    setError(null);
-    setStatus('idle');
-  }
-
-  if (status === 'done' && result) {
+  if (job.status === 'done' && job.result) {
     return (
       <div className="space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-2xl font-bold tracking-tight">Assessment result</h1>
           <button
-            onClick={reset}
+            onClick={job.reset}
             className="flex w-fit items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50"
           >
             <RotateCcw className="h-4 w-4" /> Assess another class
           </button>
         </div>
-        <SavedNotice id={result.id} historyEnabled={config.historyEnabled} />
-        <ResultView result={result} rubric={config.rubric} />
+        <SavedNotice id={job.result.id} historyEnabled={config.historyEnabled} />
+        <ResultView result={job.result} rubric={config.rubric} />
       </div>
     );
   }
@@ -98,28 +40,40 @@ export default function UploadPage() {
         </p>
       </div>
 
-      {error && <ErrorAlert>{error}</ErrorAlert>}
+      {job.error && <ErrorAlert>{job.error}</ErrorAlert>}
 
-      {status === 'working' ? (
+      {job.status === 'working' ? (
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <p className="mb-5 flex items-center gap-2 text-sm text-slate-500">
-            <FileVideo className="h-4 w-4" />
-            <span className="truncate">{file.name}</span>
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <p className="flex min-w-0 items-center gap-2 text-sm text-slate-500">
+              <FileVideo className="h-4 w-4 shrink-0" />
+              <span className="truncate">{job.file.name}</span>
+            </p>
+            <button
+              onClick={job.cancel}
+              className="shrink-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+          </div>
+          <ProgressStages stage={job.stage} uploadProgress={job.uploadProgress} />
+          <p className="mt-5 text-xs text-slate-500">
+            You can switch to other pages in ClassLens; the assessment keeps running. Closing or refreshing this tab
+            stops it.
           </p>
-          <ProgressStages stage={stage} uploadProgress={uploadProgress} />
         </section>
-      ) : file ? (
+      ) : job.file ? (
         <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center gap-3">
             <div className="rounded-lg bg-indigo-50 p-2.5">
               <FileVideo className="h-5 w-5 text-indigo-600" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{file.name}</p>
-              <p className="text-sm text-slate-500">{formatBytes(file.size)}</p>
+              <p className="truncate font-medium">{job.file.name}</p>
+              <p className="text-sm text-slate-500">{formatBytes(job.file.size)}</p>
             </div>
             <button
-              onClick={() => setFile(null)}
+              onClick={job.removeFile}
               title="Remove file"
               className="rounded-md p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             >
@@ -128,7 +82,7 @@ export default function UploadPage() {
             </button>
           </div>
           <button
-            onClick={assess}
+            onClick={job.start}
             className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 font-medium text-white hover:bg-indigo-700"
           >
             Assess class
@@ -138,7 +92,7 @@ export default function UploadPage() {
         <Dropzone
           acceptedExtensions={config.acceptedExtensions}
           maxUploadMb={config.maxUploadMb}
-          onFile={selectFile}
+          onFile={job.selectFile}
         />
       )}
     </div>

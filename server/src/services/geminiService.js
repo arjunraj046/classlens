@@ -4,7 +4,8 @@
 // PLACEHOLDER: implemented in a later step.
 //
 // Expected contract (used by analyzeController):
-//   analyseAudio(audioPath) -> Promise<analysis>  (input for scoringService.calculateScore)
+//   analyseAudio(audioPath, { signal }) -> Promise<analysis>  (input for scoringService.calculateScore)
+//   Pass `signal` to the Gemini request (abortSignal) so it stops if the client disconnects.
 //   When Gemini rate-limits (HTTP 429), throw an error with err.status = 429 so the
 //   client shows "AI service is busy".
 

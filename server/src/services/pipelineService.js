@@ -10,17 +10,22 @@ import { calculateScore } from './scoringService.js';
  * The extracted audio is a temp file and is always deleted here.
  *
  * onStage('extracting' | 'analysing' | 'scoring') reports progress.
+ * Aborting `signal` stops the pipeline (e.g. the browser disconnected); the
+ * services receive it too, so they can stop ffmpeg or the Gemini request.
  */
-export async function runPipeline(inputPath, { onStage = () => {} } = {}) {
+export async function runPipeline(inputPath, { onStage = () => {}, signal } = {}) {
   let audioPath = null;
   try {
+    signal?.throwIfAborted();
     onStage('extracting');
-    const audio = await extractAudio(inputPath);
+    const audio = await extractAudio(inputPath, { signal });
     audioPath = audio.path;
 
+    signal?.throwIfAborted();
     onStage('analysing');
-    const analysis = await analyseAudio(audioPath);
+    const analysis = await analyseAudio(audioPath, { signal });
 
+    signal?.throwIfAborted();
     onStage('scoring');
     return {
       ...calculateScore(analysis),

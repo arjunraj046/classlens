@@ -65,9 +65,10 @@ export async function getAssessment(id, password) {
  *
  * onUploadProgress(fraction 0-1) is called while uploading (real bytes sent).
  * onStage('extracting' | 'analysing' | 'scoring') is called as the server reports each stage.
- * Resolves with the result, or rejects with an ApiError.
+ * Aborting `signal` cancels the request; the server then stops processing.
+ * Resolves with the result, or rejects with an ApiError (err.aborted = true if cancelled).
  */
-export function uploadForAssessment(file, password, { onUploadProgress, onStage }) {
+export function uploadForAssessment(file, password, { onUploadProgress, onStage, signal }) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     let readUpTo = 0;
@@ -131,6 +132,13 @@ export function uploadForAssessment(file, password, { onUploadProgress, onStage 
     };
 
     xhr.onerror = () => reject(new ApiError(0, null));
+
+    xhr.onabort = () => {
+      const err = new ApiError(0, 'Cancelled');
+      err.aborted = true;
+      reject(err);
+    };
+    signal?.addEventListener('abort', () => xhr.abort(), { once: true });
 
     const form = new FormData();
     form.append('file', file);

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, Circle, Loader2 } from 'lucide-react';
 import { formatDuration } from '../lib/format.js';
 
-const STAGES = [
+export const STAGES = [
   { key: 'uploading', label: 'Uploading' },
   { key: 'extracting', label: 'Extracting audio' },
   { key: 'analysing', label: 'Analysing with AI', hint: 'This can take 1–3 minutes.' },

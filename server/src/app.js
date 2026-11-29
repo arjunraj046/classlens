@@ -10,6 +10,9 @@ export function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
+  // In production the app sits behind one nginx proxy; trust its X-Forwarded-For
+  // so req.ip is the visitor's address (used by the password brute-force guard).
+  app.set('trust proxy', 1);
   app.use(express.json());
 
   app.use('/api', apiRoutes);

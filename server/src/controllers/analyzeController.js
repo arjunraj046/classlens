@@ -26,11 +26,26 @@ export async function analyze(req, res) {
   res.setHeader('X-Accel-Buffering', 'no'); // don't let reverse proxies buffer the stream
   const send = (event) => res.write(`${JSON.stringify(event)}\n`);
 
+  // If the browser goes away (tab closed, Cancel pressed), stop working on it:
+  // no wasted Gemini quota, and nothing is saved for a result nobody will see.
+  const controller = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) controller.abort();
+  });
+
   try {
-    const result = await runPipeline(uploadPath, { onStage: (stage) => send({ stage }) });
+    const result = await runPipeline(uploadPath, {
+      onStage: (stage) => send({ stage }),
+      signal: controller.signal,
+    });
+    controller.signal.throwIfAborted();
     const id = await saveAssessment(result);
     send({ type: 'result', result: { ...result, id } });
   } catch (err) {
+    if (controller.signal.aborted) {
+      console.log('Analysis cancelled: the client disconnected');
+      return;
+    }
     // Log only the error's name/message; never request content or transcripts.
     console.error(`Analysis failed: ${err.name}: ${err.message}`);
     const busy = err.status === 429;

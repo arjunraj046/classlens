@@ -3,6 +3,7 @@ import { Routes, Route } from 'react-router';
 import { Loader2, ServerCrash } from 'lucide-react';
 import { fetchConfig } from './api.js';
 import { AppProvider, useApp } from './AppContext.jsx';
+import { AssessmentJobProvider } from './AssessmentJob.jsx';
 import Layout from './components/Layout.jsx';
 import PasswordScreen from './components/PasswordScreen.jsx';
 import UploadPage from './pages/UploadPage.jsx';
@@ -49,7 +50,10 @@ export default function App() {
 
   return (
     <AppProvider config={config}>
-      <Shell />
+      {/* Above Shell, so a running assessment survives page changes and locking. */}
+      <AssessmentJobProvider>
+        <Shell />
+      </AssessmentJobProvider>
     </AppProvider>
   );
 }

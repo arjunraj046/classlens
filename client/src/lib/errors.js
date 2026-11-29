@@ -10,7 +10,8 @@ export function describeError(err, config = {}) {
     case 415:
       return `This file type isn't supported. Please upload one of: ${formatExtensions(config.acceptedExtensions)}.`;
     case 429:
-      return 'The AI service is busy right now. Please wait a minute and try again.';
+      // Either the AI is rate-limited or too many wrong passwords; the server says which.
+      return err.serverMessage || 'The AI service is busy right now. Please wait a minute and try again.';
     case 0:
       return 'Could not reach the server. Check your internet connection and try again.';
     case 503:

@@ -4,7 +4,8 @@
 // PLACEHOLDER: implemented in a later step.
 //
 // Expected contract (used by analyzeController):
-//   extractAudio(inputPath) -> Promise<{ path: string, durationSeconds: number }>
+//   extractAudio(inputPath, { signal }) -> Promise<{ path: string, durationSeconds: number }>
+//   Stop ffmpeg (and delete its output) when `signal` aborts.
 
 export async function extractAudio(/* inputPath */) {
   throw new Error('audioService.extractAudio is not implemented yet');

@@ -1,0 +1,87 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { uploadForAssessment } from './api.js';
+import { useApp } from './AppContext.jsx';
+import { describeError } from './lib/errors.js';
+
+// Holds the current assessment above the pages, so it keeps running (and its
+// result is kept) while the user moves between pages inside the app.
+
+const JobContext = createContext(null);
+
+const IDLE = {
+  status: 'idle', // idle | working | done
+  file: null,
+  stage: 'uploading',
+  uploadProgress: 0,
+  result: null,
+  error: null,
+};
+
+export function AssessmentJobProvider({ children }) {
+  const { config, password, handleUnauthorized } = useApp();
+  const [job, setJob] = useState(IDLE);
+  const abortRef = useRef(null);
+
+  // Warn before closing or refreshing the tab mid-assessment.
+  useEffect(() => {
+    if (job.status !== 'working') return undefined;
+    const warn = (e) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [job.status]);
+
+  const selectFile = useCallback(
+    (file) => {
+      const ext = `.${file.name.split('.').pop()}`.toLowerCase();
+      if (!config.acceptedExtensions.includes(ext)) {
+        setJob({ ...IDLE, error: describeError({ status: 415 }, config) });
+      } else if (file.size > config.maxUploadMb * 1024 * 1024) {
+        setJob({ ...IDLE, error: describeError({ status: 413 }, config) });
+      } else {
+        setJob({ ...IDLE, file });
+      }
+    },
+    [config],
+  );
+
+  const start = useCallback(async () => {
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setJob((j) => ({ ...j, status: 'working', stage: 'uploading', uploadProgress: 0, error: null }));
+
+    try {
+      const result = await uploadForAssessment(job.file, password, {
+        signal: controller.signal,
+        onUploadProgress: (uploadProgress) => setJob((j) => ({ ...j, uploadProgress })),
+        onStage: (stage) => setJob((j) => ({ ...j, stage })),
+      });
+      setJob((j) => ({ ...j, status: 'done', result }));
+    } catch (err) {
+      if (err.aborted) {
+        setJob((j) => ({ ...j, status: 'idle' })); // cancelled: keep the file selected
+      } else if (err.status === 401) {
+        setJob((j) => ({ ...j, status: 'idle' }));
+        handleUnauthorized();
+      } else {
+        setJob((j) => ({ ...j, status: 'idle', error: describeError(err, config) }));
+      }
+    } finally {
+      abortRef.current = null;
+    }
+  }, [job.file, password, config, handleUnauthorized]);
+
+  const value = {
+    ...job,
+    selectFile,
+    start,
+    cancel: () => abortRef.current?.abort(),
+    removeFile: () => setJob(IDLE),
+    reset: () => setJob(IDLE),
+  };
+
+  return <JobContext.Provider value={value}>{children}</JobContext.Provider>;
+}
+
+export function useAssessmentJob() {
+  return useContext(JobContext);
+}

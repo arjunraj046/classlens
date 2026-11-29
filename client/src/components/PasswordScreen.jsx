@@ -22,8 +22,12 @@ export default function PasswordScreen() {
         setError('Incorrect password. Please try again.');
         setChecking(false);
       }
-    } catch {
-      setError('Could not reach the server. Please try again.');
+    } catch (err) {
+      setError(
+        err.status === 429
+          ? err.serverMessage || 'Too many wrong passwords. Please wait and try again.'
+          : 'Could not reach the server. Please try again.',
+      );
       setChecking(false);
     }
   }
