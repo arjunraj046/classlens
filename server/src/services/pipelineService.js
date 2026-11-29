@@ -23,7 +23,7 @@ export async function runPipeline(inputPath, { onStage = () => {}, signal } = {}
 
     signal?.throwIfAborted();
     onStage('analysing');
-    const analysis = await analyseAudio(audioPath, { signal });
+    const analysis = await analyseAudio(audioPath, { mimeType: audio.mimeType, signal });
 
     signal?.throwIfAborted();
     onStage('scoring');

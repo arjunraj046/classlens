@@ -60,7 +60,8 @@ export async function analyze(req, res) {
     console.error(`Analysis failed at ${stage}: ${err.name}: ${err.message}`);
     const busy = err.status === 429;
     const status = busy ? 429 : 500;
-    const userMessage = busy ? AI_BUSY_MESSAGE : GENERIC_MESSAGE;
+    // Services attach a specific, safe message for problems the user can fix (e.g. no audio track).
+    const userMessage = busy ? AI_BUSY_MESSAGE : err.userMessage || GENERIC_MESSAGE;
 
     send({ type: 'error', status, error: userMessage });
 
