@@ -1,0 +1,139 @@
+// All calls to the ClassLens API. The password lives only in React state and is
+// passed in by the caller; it is sent as the x-app-password header.
+
+export class ApiError extends Error {
+  constructor(status, message) {
+    super(message || `Request failed (${status})`);
+    this.status = status;
+    this.serverMessage = message || null;
+  }
+}
+
+function authHeaders(password) {
+  return password ? { 'x-app-password': password } : {};
+}
+
+async function readErrorMessage(res) {
+  try {
+    const body = await res.json();
+    return body.error || null;
+  } catch {
+    return null;
+  }
+}
+
+async function request(path, password) {
+  let res;
+  try {
+    res = await fetch(path, { headers: authHeaders(password) });
+  } catch {
+    throw new ApiError(0, null);
+  }
+  if (!res.ok) throw new ApiError(res.status, await readErrorMessage(res));
+  return res;
+}
+
+export async function fetchConfig() {
+  const res = await request('/api/config');
+  return res.json();
+}
+
+/** Resolves true if the password is accepted, false if it is wrong. */
+export async function checkPassword(password) {
+  try {
+    await request('/api/auth/check', password);
+    return true;
+  } catch (err) {
+    if (err.status === 401) return false;
+    throw err;
+  }
+}
+
+export async function getAssessments(password) {
+  const res = await request('/api/assessments', password);
+  return res.json();
+}
+
+export async function getAssessment(id, password) {
+  const res = await request(`/api/assessments/${encodeURIComponent(id)}`, password);
+  return res.json();
+}
+
+/**
+ * Uploads a recording and follows the server's progress stream.
+ * Uses XMLHttpRequest because fetch can't report upload progress.
+ *
+ * onUploadProgress(fraction 0-1) is called while uploading (real bytes sent).
+ * onStage('extracting' | 'analysing' | 'scoring') is called as the server reports each stage.
+ * Resolves with the result, or rejects with an ApiError.
+ */
+export function uploadForAssessment(file, password, { onUploadProgress, onStage }) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    let readUpTo = 0;
+    let result = null;
+    let streamError = null;
+
+    function handleLine(line) {
+      if (!line.trim()) return;
+      let event;
+      try {
+        event = JSON.parse(line);
+      } catch {
+        return;
+      }
+      if (event.stage) onStage(event.stage);
+      else if (event.type === 'result') result = event.result;
+      else if (event.type === 'error') streamError = new ApiError(event.status, event.error);
+    }
+
+    // The response is newline-delimited JSON; handle each complete line as it arrives.
+    function readNewLines(isFinal) {
+      const text = xhr.responseText;
+      let newline;
+      while ((newline = text.indexOf('\n', readUpTo)) !== -1) {
+        handleLine(text.slice(readUpTo, newline));
+        readUpTo = newline + 1;
+      }
+      if (isFinal && readUpTo < text.length) {
+        handleLine(text.slice(readUpTo));
+        readUpTo = text.length;
+      }
+    }
+
+    xhr.open('POST', '/api/analyze');
+    if (password) xhr.setRequestHeader('x-app-password', password);
+
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onUploadProgress(e.loaded / e.total);
+    };
+    xhr.upload.onload = () => onUploadProgress(1);
+
+    xhr.onprogress = () => {
+      if (xhr.status === 200) readNewLines(false);
+    };
+
+    xhr.onload = () => {
+      if (xhr.status !== 200) {
+        let message = null;
+        try {
+          message = JSON.parse(xhr.responseText).error;
+        } catch {
+          // not JSON
+        }
+        reject(new ApiError(xhr.status, message));
+        return;
+      }
+      readNewLines(true);
+      if (streamError) reject(streamError);
+      else if (result) resolve(result);
+      else reject(new ApiError(500, null));
+    };
+
+    xhr.onerror = () => reject(new ApiError(0, null));
+
+    const form = new FormData();
+    form.append('file', file);
+    xhr.send(form);
+  });
+}

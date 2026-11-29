@@ -1,0 +1,51 @@
+services:
+  classlens:
+    build: .
+    image: classlens:latest
+    env_file: .env
+    environment:
+      # Pinned so the port mapping below always matches, whatever PORT is in .env.
+      PORT: 3000
+      # Use the MongoDB service below. Overrides MONGODB_URI from .env,
+      # which is only used when running the server outside Docker.
+      MONGODB_URI: mongodb://mongo:27017/classlens
+    # Only reachable from this machine. In production, nginx proxies to it over HTTPS.
+    # (Docker-published ports bypass the host's iptables INPUT rules, so don't bind 0.0.0.0.)
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Accuracy check against human labels. Not started by "docker compose up";
+  # run with: docker compose run --rm evaluate
+  evaluate:
+    build: .
+    image: classlens:latest
+    profiles: ["eval"]
+    env_file: .env
+    volumes:
+      - ./samples:/app/samples:ro
+      - ./results:/app/results
+    command: ["node", "scripts/evaluate.js"]
+
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo-data:/data/db
+    # Only reachable from this machine (for local dev), never from outside.
+    ports:
+      - "127.0.0.1:27017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  # Assessment data survives container restarts and rebuilds.
+  # Records still expire after 30 days (TTL index).
+  mongo-data:

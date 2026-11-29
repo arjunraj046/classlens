@@ -1,0 +1,32 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies and builds (rebuilt inside the image)
+**/node_modules
+**/dist
+
+# Local test data and outputs
+samples
+results
+
+# Media files
+**/*.mp4
+**/*.mkv
+**/*.webm
+**/*.mov
+**/*.mp3
+**/*.m4a
+**/*.wav
+
+# Not needed in the image
+.git
+.gitignore
+.dockerignore
+Dockerfile
+docker-compose.yml
+.vscode
+.idea
+.claude
+**/*.log

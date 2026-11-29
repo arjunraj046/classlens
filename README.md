@@ -1,0 +1,256 @@
+# ClassLens
+
+ClassLens assesses the quality of a recorded online children's class. Upload a recording and, a few
+minutes later, get a rating of **Poor**, **Average**, **Good** or **Excellent**, a score out of 100, and
+timestamped evidence for every part of the rating.
+
+## What it does
+
+- Accepts a class recording (MP4, MOV, MKV, WEBM, MP3, M4A or WAV; up to 1 GB by default).
+- Shows real progress while it works: upload percentage, then *Extracting audio*, *Analysing with AI*
+  and *Scoring*.
+- Produces a result with:
+  - an overall label, a score out of 100 and a coverage percentage
+  - a short summary, strengths and suggested improvements
+  - one card per rubric criterion with a score (or *Not observed*), a rationale and timestamped evidence
+  - a warning if a quality gate capped the rating
+- Optionally keeps a history of the 20 most recent assessments for 30 days (needs MongoDB).
+- Optionally requires a shared app password.
+
+## Approach
+
+```
+recording ──► ffmpeg ──► audio only ──► Gemini ──► per-criterion ratings ──► scoring in code ──► result
+ (deleted)              (deleted)               + rationale + evidence     (weights, gates,
+                                                                             coverage, label)
+```
+
+### Audio-only analysis
+
+The server uses ffmpeg to extract the audio track and sends only that audio to Gemini. The video is
+deleted as soon as processing ends. See [Why audio only](#why-audio-only).
+
+### Rubric from reviewer notes
+
+The rubric was built from the notes human reviewers wrote when grading real classes. Things reviewers
+repeatedly praised or flagged were grouped into criteria, each with a description and a weight.
+The rubric lives in one file, [server/src/config/rubric.js](server/src/config/rubric.js). The Gemini
+prompt, the scoring code and the labels in the interface all read from it, so they can't drift apart.
+
+### Deterministic scoring
+
+The model never chooses the final label. For each criterion, Gemini returns a score on a fixed scale
+(or *not observed*), a rationale and timestamped evidence. Code turns those ratings into the result:
+
+1. Calculate a weighted average of the observed criteria. Weights are re-normalised over the criteria
+   that were observed.
+2. Scale that average to 0–100.
+3. Map the score to a label using the bands in `rubric.js`.
+4. Apply gates (below).
+
+The same ratings always produce the same label, and the thresholds are easy to audit and adjust.
+
+### Gates
+
+Some problems should limit a rating however good the rest of the class was. Gates are rules checked
+after the weighted score. When a gate triggers, it caps the label, the result shows a warning
+explaining why, and the reason is stored in `gatesTriggered`.
+
+### Coverage
+
+Not every criterion can be judged from every recording. Poor audio or a very short class may leave
+some criteria *not observed*. These criteria are left out of the score instead of counting as zero.
+**Coverage** is the share of rubric criteria that could actually be observed: it tells you how much
+evidence the score rests on. Treat low-coverage results with caution.
+
+## Why audio only
+
+- **Children's faces never leave the server.** The video is only read by ffmpeg on our server and then
+  deleted. Nothing visual is sent to Google.
+- **Far fewer tokens.** Gemini tokenises audio at about 32 tokens per second. Video costs several times
+  more because every sampled frame is tokenised as well as the soundtrack. Audio-only analysis is
+  cheaper, faster and less likely to hit rate limits. An hour of audio is roughly 115k tokens.
+- **The rubric is mostly audible.** Explanations, questions, feedback, participation, tone and pacing
+  can all be heard.
+
+## Privacy
+
+| Data | How it is handled |
+| --- | --- |
+| Recording | Saved under a random name in the OS temp directory (`/tmp` in Docker) and deleted in a `finally` block when processing ends, on success or failure. Rejected uploads are removed by the upload handler. Never stored in the database or logged. |
+| Extracted audio | Temp file, deleted in a `finally` block. Sent to the Gemini API for analysis. |
+| Original filename | Not stored and not written to disk. Uploads are renamed to a random ID. |
+| Transcripts | Not stored or logged. Evidence is a short observation plus a timestamp, not a quote. |
+| Results | Saved to MongoDB only if it is configured: label, scores, summary, rationales and evidence notes. Deleted automatically after 30 days (TTL index). |
+| Logs | Error names and messages only. No prompts, model responses, transcripts or filenames. |
+| Secrets | Environment variables only. `.env` is excluded from git and from the Docker image. |
+| Access | Optional shared password, sent as the `x-app-password` header, compared in constant time and kept only in the browser's memory. |
+
+Other measures:
+
+- The container runs as a non-root user.
+- MongoDB and the app port are bound to `127.0.0.1`; in production only nginx is exposed.
+- In production, nginx streams uploads straight to the app (`proxy_request_buffering off`), so the
+  reverse proxy never writes recordings to its own temp files.
+
+> **Gemini data use.** Audio is processed by Google's Gemini API. Google's terms treat the free tier
+> and paid tier differently: free-tier content may be used to improve Google's products. For real
+> classes with children, use a paid-tier API key, and check Google's current terms.
+
+## Architecture
+
+```
+client/  React + Vite, Tailwind CSS v4, React Router, lucide-react
+server/  Node.js 20, Express (ES modules), MVC
+  server.js                    entry point
+  src/app.js                   Express app; serves client/dist in production
+  src/config/                  env.js (validated with zod), rubric.js, db.js (optional MongoDB)
+  src/middleware/              requireAppPassword, upload (multer → /tmp)
+  src/controllers/             health, config, analyze, assessments
+  src/services/                audioService (ffmpeg), geminiService (@google/genai),
+                               scoringService, pipelineService, assessmentService (DB)
+  src/models/Assessment.js     Mongoose model with a 30-day TTL index
+  scripts/                     evaluate.js, insertSampleAssessment.js
+Dockerfile                     stage 1 builds the client; stage 2 is node:20-slim + ffmpeg
+docker-compose.yml             app (127.0.0.1:3001) + MongoDB (named volume) + evaluate profile
+```
+
+**Request flow.** The browser uploads with `XMLHttpRequest` to `POST /api/analyze`, which provides real
+upload progress. The password and the file size and type are checked first. The server then runs the
+pipeline and streams progress back as newline-delimited JSON (`extracting` → `analysing` →
+`scoring` → result). The result is saved if MongoDB is connected, and the temp files are deleted.
+
+| Endpoint | Auth | Purpose |
+| --- | --- | --- |
+| `GET /api/health` | public | `{status, db: connected \| disabled \| error}` |
+| `GET /api/config` | public | Whether a password is required, whether history is enabled, upload limits, rubric labels |
+| `GET /api/auth/check` | password | Checks a password (204 or 401) |
+| `POST /api/analyze` | password | Upload (`file` field) and assess |
+| `GET /api/assessments` | password | Latest 20 assessments (503 without a database) |
+| `GET /api/assessments/:id` | password | One saved assessment |
+
+MongoDB is optional. Without `MONGODB_URI`, or if the database is down, assessments still work; they
+just aren't saved, and the History page is hidden.
+
+## Running with Docker
+
+Requires Docker with Compose.
+
+```bash
+cp .env.example .env          # then set GEMINI_API_KEY and GEMINI_MODEL
+docker compose up --build -d
+```
+
+Open <http://localhost:3001>. Check <http://localhost:3001/api/health>; it should return
+`{"status":"ok","db":"connected"}`.
+
+- Logs: `docker compose logs -f classlens`
+- Stop: `docker compose down`. Saved assessments persist in the `mongo-data` volume.
+  `docker compose down -v` also deletes them.
+- Rebuild after changes: `docker compose up --build -d`
+
+### Deploying next to another app (HTTPS on port 3001)
+
+On a server where another app's nginx already owns ports 80 and 443, [docker-compose.server.yml](docker-compose.server.yml)
+adds a small nginx container that serves ClassLens over HTTPS on port **3001**
+([deploy/nginx/classlens.conf.template](deploy/nginx/classlens.conf.template)). The app and MongoDB
+are not published on the host at all.
+
+The certificate lives in the other app's Let's Encrypt volume (`mozhi_letsencrypt`). It is issued
+once with that app's certbot image, using the HTTP challenge its nginx already serves on port 80:
+
+```bash
+docker run --rm -v mozhi_letsencrypt:/etc/letsencrypt -v mozhi_certbot-www:/var/www/certbot \
+  certbot/certbot:v5.8.0 certonly --webroot -w /var/www/certbot \
+  -d classlens.mozhiai.duckdns.org --non-interactive --agree-tos
+```
+
+After that, the other app's certbot renews it automatically, and the ClassLens proxy reloads twice a day
+to pick up renewals. Add these lines to the server's `.env` so plain `docker compose` commands include the overlay:
+
+```bash
+COMPOSE_FILE=docker-compose.yml:docker-compose.server.yml
+CLASSLENS_DOMAIN=classlens.mozhiai.duckdns.org
+```
+
+Allow TCP 3001 in the cloud firewall (on OCI: the subnet's security list) and in iptables. Then run
+`docker compose up --build -d`.
+
+### Local development (without Docker)
+
+Requires Node.js 20+ and ffmpeg on your `PATH`.
+
+```bash
+docker compose up -d mongo                      # optional: database for history
+cd server && npm ci && npm run dev              # API on http://localhost:3000
+cd client && npm ci && npm run dev              # UI on http://localhost:5173 (proxies /api)
+```
+
+## Environment variables
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `GEMINI_API_KEY` | yes | | Gemini API key (Google AI Studio). |
+| `GEMINI_MODEL` | yes | | Gemini model name, e.g. `gemini-3.1-flash-lite`. Must accept audio input. |
+| `PORT` | no | `3000` | Port the server listens on. Docker Compose pins it to 3000 inside the container. |
+| `APP_PASSWORD` | no | | If set, the app asks for this password before anything else. |
+| `MAX_UPLOAD_MB` | no | `1000` | Maximum upload size in MB. Keep the nginx `client_max_body_size` at least this large. |
+| `MONGODB_URI` | no | | MongoDB connection string. Leave empty to run without history. Docker Compose sets it to its own `mongo` service. |
+
+The server checks these at startup and exits with a clear message if a required one is missing.
+
+## Evaluation
+
+`server/scripts/evaluate.js` measures how often ClassLens agrees with human reviewers.
+
+1. Put the recordings and a `labels.csv` in `samples/`:
+
+   ```csv
+   filename,label
+   class-01.mp4,Excellent
+   class-02.mp4,Weak
+   class-03.mp4,Known quality issues
+   ```
+
+   Accepted labels: `Excellent`, `Good`, `Average`, `Weak` and `Known quality issues`. The last two
+   count as **Poor**. Capitalisation doesn't matter.
+
+2. Run it:
+
+   ```bash
+   docker compose run --rm evaluate
+   ```
+
+   This mounts `./samples` read-only and `./results`. To run outside Docker:
+   `cd server && node scripts/evaluate.js`.
+
+The script runs the same pipeline as the app and saves nothing to the database. It waits 10 seconds
+between files to stay inside Gemini rate limits. It prints predicted vs. human label, score, per-criterion
+scores, **exact agreement**, **agreement within one level** and a confusion matrix, and writes everything
+to `results/eval.json`. Files listed in the CSV but missing from `samples/` are reported and skipped.
+
+`samples/` and `results/` are ignored by git and Docker, so recordings are never committed or built
+into the image.
+
+On a Linux host, make `results/` writable by the container user once: `sudo chown 1000 results`.
+
+## Limitations
+
+- **Audio only.** ClassLens can't see slides, the whiteboard, gestures or whether children are watching.
+  Participation through chat or raised hands is invisible to it.
+- **Who is speaking.** The model infers teacher vs. child from voices. Overlapping speech, poor
+  microphones and background noise reduce accuracy and coverage.
+- **Model variability.** Scoring is deterministic for a given set of ratings, but the ratings themselves
+  can vary between runs. A class near a band boundary may change label when re-assessed.
+- **Small validation set.** Agreement figures from the evaluation script are only as good as the size
+  and spread of the labelled samples.
+- **Language.** The rubric and prompts are written in English. Other languages are untested.
+- **Long recordings** are bounded by the upload limit and the model's input limits.
+- **No job queue.** Each upload is processed inside its own request. Many simultaneous uploads compete
+  for CPU (ffmpeg) and Gemini quota. A Gemini rate limit (429) is shown as "AI service is busy" and
+  is not retried automatically.
+- **Simple access control.** There is one shared password, with no user accounts or audit log. The
+  password is kept in memory, so you enter it again after a page refresh.
+- **History** shows the latest 20 assessments and keeps them for 30 days.
+- **Not a replacement for human review.** Use ClassLens to prioritise and support reviewers, not to
+  make decisions about teachers on its own.

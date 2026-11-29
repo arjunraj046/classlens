@@ -1,0 +1,21 @@
+import { formatExtensions } from './format.js';
+
+/** Turns an ApiError into a clear message for the user. */
+export function describeError(err, config = {}) {
+  switch (err?.status) {
+    case 401:
+      return 'Incorrect password. Please enter it again.';
+    case 413:
+      return `This file is too large. The maximum upload size is ${config.maxUploadMb} MB.`;
+    case 415:
+      return `This file type isn't supported. Please upload one of: ${formatExtensions(config.acceptedExtensions)}.`;
+    case 429:
+      return 'The AI service is busy right now. Please wait a minute and try again.';
+    case 0:
+      return 'Could not reach the server. Check your internet connection and try again.';
+    case 503:
+      return err.serverMessage || 'This feature is unavailable right now.';
+    default:
+      return err?.serverMessage || 'Something went wrong. Please try again.';
+  }
+}

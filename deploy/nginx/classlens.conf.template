@@ -1,0 +1,44 @@
+# HTTPS reverse proxy for ClassLens on port 3001 (used by docker-compose.server.yml).
+# The nginx image fills in ${CLASSLENS_DOMAIN} at start-up; nginx's own $variables are untouched.
+
+server {
+    listen 3001 ssl;
+    listen [::]:3001 ssl;
+    http2 on;
+    server_name ${CLASSLENS_DOMAIN};
+    server_tokens off;
+
+    ssl_certificate     /etc/letsencrypt/live/${CLASSLENS_DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${CLASSLENS_DOMAIN}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:classlens_tls:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    # Someone typed http:// on this HTTPS-only port: send them to https://.
+    error_page 497 =301 https://$host:3001$request_uri;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header X-Frame-Options "DENY" always;
+
+    client_max_body_size 1000M;
+
+    location / {
+        proxy_pass http://classlens:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+
+        # Stream uploads straight to the app, so nginx never writes recordings to its own temp files.
+        proxy_request_buffering off;
+        # Pass progress updates (Extracting / Analysing / Scoring) through immediately.
+        proxy_buffering off;
+
+        proxy_read_timeout 600s;
+        proxy_send_timeout 600s;
+    }
+}

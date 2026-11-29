@@ -1,0 +1,41 @@
+# Production overlay for a server where another app (Mozhi) already owns ports 80/443.
+#
+# Adds an nginx container that serves ClassLens over HTTPS on port 3001, using a
+# Let's Encrypt certificate stored in Mozhi's certificate volume (issued and renewed
+# by Mozhi's certbot; see README "Deploying next to another app").
+#
+# Enable it on the server by adding to .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.server.yml
+#   CLASSLENS_DOMAIN=classlens.mozhiai.duckdns.org
+# then use plain "docker compose ..." commands.
+
+services:
+  classlens:
+    # Not published on the host; only the proxy below talks to it.
+    ports: !reset []
+
+  mongo:
+    # Not needed on the server.
+    ports: !reset []
+
+  proxy:
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    depends_on:
+      - classlens
+    ports:
+      - "3001:3001"
+    environment:
+      CLASSLENS_DOMAIN: ${CLASSLENS_DOMAIN:?Set CLASSLENS_DOMAIN in .env}
+    volumes:
+      - ./deploy/nginx/classlens.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - letsencrypt:/etc/letsencrypt:ro
+    # Reload twice a day so renewed certificates are picked up.
+    command: >-
+      /bin/sh -c "(while :; do sleep 12h; nginx -s reload; done) &
+      exec /docker-entrypoint.sh nginx -g 'daemon off;'"
+
+volumes:
+  letsencrypt:
+    external: true
+    name: mozhi_letsencrypt
