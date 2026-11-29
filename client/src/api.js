@@ -49,8 +49,11 @@ export async function checkPassword(password) {
   }
 }
 
-export async function getAssessments(password) {
-  const res = await request('/api/assessments', password);
+/** filters: { search, label, from, to } — empty values are ignored. */
+export async function getAssessments(password, filters = {}) {
+  const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
+  const query = params.toString();
+  const res = await request(`/api/assessments${query ? `?${query}` : ''}`, password);
   return res.json();
 }
 
@@ -73,7 +76,7 @@ export async function getAssessment(id, password) {
  * Aborting `signal` cancels the request; the server then stops processing.
  * Resolves with the result, or rejects with an ApiError (err.aborted = true if cancelled).
  */
-export function uploadForAssessment(file, password, { onUploadProgress, onStage, signal }) {
+export function uploadForAssessment(file, password, { classTitle, classId, onUploadProgress, onStage, signal }) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     let readUpTo = 0;
@@ -145,7 +148,10 @@ export function uploadForAssessment(file, password, { onUploadProgress, onStage,
     };
     signal?.addEventListener('abort', () => xhr.abort(), { once: true });
 
+    // Text fields go before the file so the server has them as soon as the upload starts.
     const form = new FormData();
+    if (classTitle) form.append('classTitle', classTitle);
+    if (classId) form.append('classId', classId);
     form.append('file', file);
     xhr.send(form);
   });

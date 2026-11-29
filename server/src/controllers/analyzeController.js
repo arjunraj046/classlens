@@ -21,10 +21,22 @@ import { recordAnalysisError } from '../services/errorLogService.js';
 const AI_BUSY_MESSAGE = 'The AI service is busy right now. Please wait a minute and try again.';
 const GENERIC_MESSAGE = 'The class could not be assessed. Please try again.';
 
+/** Trims a text field from the upload form; empty becomes undefined. */
+function textField(value, maxLength) {
+  const text = typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
+  return text || undefined;
+}
+
 export async function analyze(req, res) {
   const uploadPath = req.file.path;
+  // Entered by the user to identify the class (the filename is never used).
+  const classInfo = {
+    classTitle: textField(req.body?.classTitle, 120),
+    classId: textField(req.body?.classId, 40),
+  };
   const startedAt = Date.now();
   let stage = 'uploading';
+  let stageDetail;
 
   res.status(200);
   res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
@@ -43,14 +55,16 @@ export async function analyze(req, res) {
     const result = await runPipeline(uploadPath, {
       onStage: (next, detail) => {
         stage = next;
+        stageDetail = detail;
         send(detail ? { stage: next, detail } : { stage: next });
       },
       signal: controller.signal,
     });
     controller.signal.throwIfAborted();
     stage = 'saving';
-    const id = await saveAssessment(result);
-    send({ type: 'result', result: { ...result, id } });
+    const full = { ...classInfo, ...result };
+    const id = await saveAssessment(full);
+    send({ type: 'result', result: { ...full, id, createdAt: new Date().toISOString() } });
   } catch (err) {
     if (controller.signal.aborted) {
       console.log('Analysis cancelled: the client disconnected');
@@ -66,7 +80,9 @@ export async function analyze(req, res) {
     send({ type: 'error', status, error: userMessage });
 
     await recordAnalysisError({
+      ...classInfo,
       stage,
+      stageDetail,
       status,
       errorName: err.name,
       message: err.message,

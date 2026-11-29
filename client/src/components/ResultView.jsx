@@ -19,6 +19,16 @@ export default function ResultView({ result, rubric }) {
         <div className={`h-1.5 ${style.bar}`} />
         <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
+            {(result.classTitle || result.classId) && (
+              <p className="mb-3 text-lg font-semibold text-slate-900">
+                {result.classTitle || 'Untitled class'}
+                {result.classId && (
+                  <span className="ml-2 rounded-md bg-slate-100 px-2 py-0.5 align-middle text-sm font-medium text-slate-600">
+                    {result.classId}
+                  </span>
+                )}
+              </p>
+            )}
             <p className="text-sm font-medium uppercase tracking-wide text-slate-500">Overall rating</p>
             <span
               className={`mt-2 inline-block rounded-lg px-4 py-1.5 text-3xl font-bold sm:text-4xl ${style.badge}`}

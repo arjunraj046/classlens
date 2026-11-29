@@ -5,6 +5,7 @@ import { getHealth } from '../controllers/healthController.js';
 import { getConfig, checkAuth } from '../controllers/configController.js';
 import { analyze } from '../controllers/analyzeController.js';
 import { listAssessments, getAssessment } from '../controllers/assessmentsController.js';
+// GET /api/assessments supports ?search=&label=&from=&to= filters.
 import { listErrors } from '../controllers/errorLogController.js';
 
 const router = Router();

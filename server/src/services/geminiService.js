@@ -232,16 +232,17 @@ async function generateJson(contents, responseJsonSchema, zodSchema, signal) {
     },
   };
 
+  // Retry temporary server-side errors (e.g. 503 "high demand"), not rate limits (429).
+  const retryDelaysMs = [5000, 15000];
   let response;
-  try {
-    response = await ai.models.generateContent(request);
-  } catch (err) {
-    // One retry for temporary server-side errors (not rate limits).
-    if (err?.status >= 500 && !signal?.aborted) {
-      await sleep(5000, null, { signal });
+  for (let attempt = 0; ; attempt += 1) {
+    try {
       response = await ai.models.generateContent(request);
-    } else {
-      throw err;
+      break;
+    } catch (err) {
+      const temporary = err?.status >= 500 && !signal?.aborted;
+      if (!temporary || attempt >= retryDelaysMs.length) throw err;
+      await sleep(retryDelaysMs[attempt], null, { signal });
     }
   }
 

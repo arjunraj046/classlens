@@ -45,8 +45,9 @@ API (password-protected routes use header `x-app-password`; open when APP_PASSWO
 - `POST /api/analyze` (multipart field `file`): 401/413/415/400 as JSON, otherwise a 200 NDJSON stream:
   `{"stage":"extracting"|"analysing"|"scoring"}` lines, then `{"type":"result","result":{...,id}}`
   or `{"type":"error","status":429|500,"error":"..."}`. Contract for the services is in their file headers.
-- `GET /api/assessments` (latest 20) and `GET /api/assessments/:id`: 503 without DB.
-- `GET /api/logs`: latest 50 failed assessments (model `AnalysisError`, 30-day TTL), recorded by
+- `GET /api/assessments` (latest 50; filters ?search= on classTitle/classId, label, from/to YYYY-MM-DD) and `GET /api/assessments/:id`: 503 without DB.
+- Upload form sends `classTitle` (required in UI) and `classId` with the file; stored on the assessment and on error records. Never derive them from the filename.
+- `GET /api/logs`: latest 50 failed assessments, each with a rule-based `explanation` (services/errorExplainer.js) (model `AnalysisError`, 30-day TTL), recorded by
   `recordAnalysisError` in analyzeController. Never put filenames or content in these records.
 - `/api/analyze` aborts the pipeline when the client disconnects (signal passed to the services).
 - Password guard: 10 wrong passwords per IP in 15 minutes -> 429 (`trust proxy` = 1).

@@ -6,7 +6,10 @@ import { RETENTION_DAYS } from './Assessment.js';
 
 const analysisErrorSchema = new mongoose.Schema(
   {
+    classTitle: { type: String, maxlength: 120 }, // entered by the user on upload
+    classId: { type: String, maxlength: 40 },
     stage: { type: String }, // uploading | extracting | analysing | scoring | saving
+    stageDetail: { type: String, maxlength: 50 }, // e.g. "Part 2 of 4"
     status: { type: Number }, // 429 (AI busy) or 500
     errorName: { type: String, maxlength: 100 },
     message: { type: String, maxlength: 500 },

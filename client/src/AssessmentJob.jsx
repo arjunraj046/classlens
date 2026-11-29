@@ -11,6 +11,8 @@ const JobContext = createContext(null);
 const IDLE = {
   status: 'idle', // idle | working | done
   file: null,
+  classTitle: '',
+  classId: '',
   stage: 'uploading',
   stageDetail: null, // e.g. "Part 2 of 4"
   uploadProgress: 0,
@@ -39,7 +41,8 @@ export function AssessmentJobProvider({ children }) {
       } else if (file.size > config.maxUploadMb * 1024 * 1024) {
         setJob({ ...IDLE, error: describeError({ status: 413 }, config) });
       } else {
-        setJob({ ...IDLE, file });
+        // Keep any class details already typed in.
+        setJob((j) => ({ ...IDLE, file, classTitle: j.classTitle, classId: j.classId }));
       }
     },
     [config],
@@ -52,6 +55,8 @@ export function AssessmentJobProvider({ children }) {
 
     try {
       const result = await uploadForAssessment(job.file, password, {
+        classTitle: job.classTitle.trim(),
+        classId: job.classId.trim(),
         signal: controller.signal,
         onUploadProgress: (uploadProgress) => setJob((j) => ({ ...j, uploadProgress })),
         onStage: (stage, stageDetail = null) => setJob((j) => ({ ...j, stage, stageDetail })),
@@ -69,11 +74,13 @@ export function AssessmentJobProvider({ children }) {
     } finally {
       abortRef.current = null;
     }
-  }, [job.file, password, config, handleUnauthorized]);
+  }, [job.file, job.classTitle, job.classId, password, config, handleUnauthorized]);
 
   const value = {
     ...job,
     selectFile,
+    setClassTitle: (classTitle) => setJob((j) => ({ ...j, classTitle })),
+    setClassId: (classId) => setJob((j) => ({ ...j, classId })),
     start,
     cancel: () => abortRef.current?.abort(),
     removeFile: () => setJob(IDLE),

@@ -4,9 +4,20 @@ ClassLens assesses the quality of a recorded online children's class. Upload a r
 minutes later, get a rating of **Poor**, **Average**, **Good** or **Excellent**, a score out of 100, and
 timestamped evidence for every part of the rating.
 
+## Live demo
+
+- **URL:** <https://classlens.mozhiai.duckdns.org>
+- **Password:** `ArjunClassLens2026`
+
+Upload a class recording, enter a class name (and optionally a class/batch ID), and click
+**Assess class**. A one-hour class takes a few minutes. Recordings are deleted from the server and from
+Google as soon as the assessment finishes. The demo uses a free-tier Gemini key, so if many assessments
+run at once you may see "AI service is busy"; wait a minute and try again.
+
 ## What it does
 
-- Accepts a class recording (MP4, MOV, MKV, WEBM, MP3, M4A or WAV; up to 1 GB by default).
+- Accepts a class recording (MP4, MOV, MKV, WEBM, MP3, M4A or WAV; up to 1 GB by default), with a class
+  name and an optional class/batch ID so assessments are easy to find later.
 - Shows real progress while it works: upload percentage, then *Extracting audio*, *Analysing with AI*
   and *Scoring*.
 - Produces a result with:
@@ -14,8 +25,10 @@ timestamped evidence for every part of the rating.
   - a short summary, strengths and suggested improvements
   - one card per rubric criterion with a score (or *Not observed*), a rationale and timestamped evidence
   - a warning if a quality gate capped the rating
-- Optionally keeps a history of the 20 most recent assessments for 30 days (needs MongoDB).
-- Records failed assessments (stage, error, AI rate limits) on an **Error log** page, kept for 30 days.
+- Optionally keeps a history for 30 days (needs MongoDB), with search by class name or ID and filters
+  by rating and date.
+- Records failed assessments on an **Error log** page, kept for 30 days. Each entry opens to explain in
+  plain language what happened, the likely cause and what to do, with the technical details.
 - Lets you move between pages while an assessment runs, and cancel it. A cancelled or abandoned upload
   stops processing on the server.
 - Optionally requires a shared app password.
@@ -89,7 +102,7 @@ evidence the score rests on. Treat low-coverage results with caution.
 | --- | --- |
 | Recording | Saved under a random name in the OS temp directory (`/tmp` in Docker) and deleted in a `finally` block when processing ends, on success or failure. Rejected uploads are removed by the upload handler. Never stored in the database or logged. |
 | Extracted audio | Temp file, deleted in a `finally` block. Sent to the Gemini API for analysis. |
-| Original filename | Not stored and not written to disk. Uploads are renamed to a random ID. |
+| Original filename | Not stored and not written to disk. Uploads are renamed to a random ID. Classes are identified by the name and ID the user types in (the form asks not to include children's names). |
 | Transcripts | Not stored or logged. Evidence is a short observation plus a timestamp, not a quote. |
 | Results | Saved to MongoDB only if it is configured: label, scores, summary, rationales and evidence notes. Deleted automatically after 30 days (TTL index). |
 | Logs | Error names and messages only. No prompts, model responses, transcripts or filenames. |
@@ -137,9 +150,9 @@ pipeline and streams progress back as newline-delimited JSON (`extracting` → `
 | `GET /api/config` | public | Whether a password is required, whether history is enabled, upload limits, rubric labels |
 | `GET /api/auth/check` | password | Checks a password (204 or 401) |
 | `POST /api/analyze` | password | Upload (`file` field) and assess |
-| `GET /api/assessments` | password | Latest 20 assessments (503 without a database) |
+| `GET /api/assessments` | password | Latest 50 assessments; `?search=` (class name or ID), `label=`, `from=`/`to=` (YYYY-MM-DD). 503 without a database |
 | `GET /api/assessments/:id` | password | One saved assessment |
-| `GET /api/logs` | password | Latest 50 failed assessments (503 without a database) |
+| `GET /api/logs` | password | Latest 50 failed assessments, each with a plain-language explanation (503 without a database) |
 
 MongoDB is optional. Without `MONGODB_URI`, or if the database is down, assessments still work; they
 just aren't saved, and the History and Error log pages are hidden.
@@ -265,6 +278,6 @@ On a Linux host, make `results/` writable by the container user once: `sudo chow
   is not retried automatically.
 - **Simple access control.** There is one shared password, with no user accounts or audit log. The
   password is kept in memory, so you enter it again after a page refresh.
-- **History** shows the latest 20 assessments and keeps them for 30 days.
+- **History** shows up to 50 matching assessments and keeps them for 30 days.
 - **Not a replacement for human review.** Use ClassLens to prioritise and support reviewers, not to
   make decisions about teachers on its own.

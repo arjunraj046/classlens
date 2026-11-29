@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { isDbConnected } from '../config/db.js';
 import { Assessment } from '../models/Assessment.js';
 
-const RECENT_LIMIT = 20;
+const LIST_LIMIT = 50;
 
 /**
  * Saves an analysis result if the database is connected.
@@ -14,6 +14,8 @@ export async function saveAssessment(result) {
 
   try {
     const doc = await Assessment.create({
+      classTitle: result.classTitle,
+      classId: result.classId,
       label: result.label,
       score: result.score,
       scoreOutOf100: result.scoreOutOf100,
@@ -43,11 +45,31 @@ export async function saveAssessment(result) {
   }
 }
 
-/** Latest assessments, newest first, summary fields only. */
-export async function listRecentAssessments() {
-  const docs = await Assessment.find({}, 'label scoreOutOf100 createdAt')
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Assessments newest first, summary fields only.
+ * filters: { search, label, from, to } — search matches class name or ID
+ * (case-insensitive); from/to are Dates on createdAt.
+ */
+export async function listAssessments({ search, label, from, to } = {}) {
+  const query = {};
+  if (search) {
+    const pattern = new RegExp(escapeRegex(search), 'i');
+    query.$or = [{ classTitle: pattern }, { classId: pattern }];
+  }
+  if (label) query.label = label;
+  if (from || to) {
+    query.createdAt = {};
+    if (from) query.createdAt.$gte = from;
+    if (to) query.createdAt.$lte = to;
+  }
+
+  const docs = await Assessment.find(query, 'classTitle classId label scoreOutOf100 durationSeconds createdAt')
     .sort({ createdAt: -1 })
-    .limit(RECENT_LIMIT)
+    .limit(LIST_LIMIT)
     .lean();
   return docs.map(toPublic);
 }

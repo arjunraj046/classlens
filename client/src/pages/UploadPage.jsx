@@ -45,10 +45,16 @@ export default function UploadPage() {
       {job.status === 'working' ? (
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="mb-5 flex items-center justify-between gap-3">
-            <p className="flex min-w-0 items-center gap-2 text-sm text-slate-500">
-              <FileVideo className="h-4 w-4 shrink-0" />
-              <span className="truncate">{job.file.name}</span>
-            </p>
+            <div className="min-w-0">
+              <p className="truncate font-semibold">
+                {job.classTitle}
+                {job.classId && <span className="ml-2 font-normal text-slate-500">{job.classId}</span>}
+              </p>
+              <p className="flex min-w-0 items-center gap-2 text-sm text-slate-500">
+                <FileVideo className="h-4 w-4 shrink-0" />
+                <span className="truncate">{job.file.name}</span>
+              </p>
+            </div>
             <button
               onClick={job.cancel}
               className="shrink-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
@@ -81,12 +87,43 @@ export default function UploadPage() {
               <span className="sr-only">Remove file</span>
             </button>
           </div>
-          <button
-            onClick={job.start}
-            className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 font-medium text-white hover:bg-indigo-700"
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (job.classTitle.trim()) job.start();
+            }}
+            className="space-y-4"
           >
-            Assess class
-          </button>
+            <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
+              <Field
+                id="classTitle"
+                label="Class name"
+                required
+                maxLength={120}
+                value={job.classTitle}
+                onChange={job.setClassTitle}
+                placeholder="e.g. Beginner – Arabian mate"
+              />
+              <Field
+                id="classId"
+                label="Class / batch ID"
+                maxLength={40}
+                value={job.classId}
+                onChange={job.setClassId}
+                placeholder="e.g. B552"
+              />
+            </div>
+            <p className="text-xs text-slate-500">
+              Used to find this assessment in History. Don’t include children’s names.
+            </p>
+            <button
+              type="submit"
+              disabled={!job.classTitle.trim()}
+              className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Assess class
+            </button>
+          </form>
         </section>
       ) : (
         <Dropzone
@@ -95,6 +132,26 @@ export default function UploadPage() {
           onFile={job.selectFile}
         />
       )}
+    </div>
+  );
+}
+
+function Field({ id, label, required, value, onChange, ...props }) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1 block text-sm font-medium text-slate-700">
+        {label}
+        {required ? <span className="text-red-600"> *</span> : <span className="font-normal text-slate-400"> (optional)</span>}
+      </label>
+      <input
+        id={id}
+        type="text"
+        required={required}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+        {...props}
+      />
     </div>
   );
 }

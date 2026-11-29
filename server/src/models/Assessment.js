@@ -27,6 +27,9 @@ const criterionSchema = new mongoose.Schema(
 
 const assessmentSchema = new mongoose.Schema(
   {
+    // Entered by the user on upload to identify the class (never the filename).
+    classTitle: { type: String, trim: true, maxlength: 120 },
+    classId: { type: String, trim: true, maxlength: 40 },
     label: {
       type: String,
       enum: ['Poor', 'Average', 'Good', 'Excellent'],
