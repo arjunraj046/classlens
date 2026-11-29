@@ -88,7 +88,7 @@ export function uploadForAssessment(file, password, { onUploadProgress, onStage,
       } catch {
         return;
       }
-      if (event.stage) onStage(event.stage);
+      if (event.stage) onStage(event.stage, event.detail);
       else if (event.type === 'result') result = event.result;
       else if (event.type === 'error') streamError = new ApiError(event.status, event.error);
     }

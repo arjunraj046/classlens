@@ -5,12 +5,16 @@ import { formatDuration } from '../lib/format.js';
 export const STAGES = [
   { key: 'uploading', label: 'Uploading' },
   { key: 'extracting', label: 'Extracting audio' },
-  { key: 'analysing', label: 'Analysing with AI', hint: 'This can take 1–3 minutes.' },
+  {
+    key: 'analysing',
+    label: 'Analysing with AI',
+    hint: 'Long classes are analysed in parts of about 15 minutes; allow 1–2 minutes per part.',
+  },
   { key: 'scoring', label: 'Scoring' },
 ];
 
 /** Shows each stage as done / in progress / waiting. Only the upload has a percentage (real bytes sent). */
-export default function ProgressStages({ stage, uploadProgress }) {
+export default function ProgressStages({ stage, detail, uploadProgress }) {
   const currentIndex = STAGES.findIndex((s) => s.key === stage);
 
   return (
@@ -29,6 +33,9 @@ export default function ProgressStages({ stage, uploadProgress }) {
                 {s.label}
                 {s.key === 'uploading' && state === 'active' && (
                   <span className="ml-2 tabular-nums text-slate-500">{Math.round(uploadProgress * 100)}%</span>
+                )}
+                {state === 'active' && detail && (
+                  <span className="ml-2 font-normal text-indigo-700">{detail}</span>
                 )}
               </p>
 

@@ -11,7 +11,7 @@ import { recordAnalysisError } from '../services/errorLogService.js';
 // newline-delimited JSON (NDJSON) so the client can show real progress:
 //
 //   {"stage":"extracting"}
-//   {"stage":"analysing"}
+//   {"stage":"analysing","detail":"Part 1 of 4"}   (detail is optional)
 //   {"stage":"scoring"}
 //   {"type":"result","result":{...,"id":"..."|null}}
 //   or, at any point: {"type":"error","status":429|500,"error":"message"}
@@ -41,9 +41,9 @@ export async function analyze(req, res) {
 
   try {
     const result = await runPipeline(uploadPath, {
-      onStage: (next) => {
+      onStage: (next, detail) => {
         stage = next;
-        send({ stage: next });
+        send(detail ? { stage: next, detail } : { stage: next });
       },
       signal: controller.signal,
     });

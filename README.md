@@ -33,10 +33,16 @@ recording ──► ffmpeg ──► audio only ──► Gemini ──► per-c
 The server uses ffmpeg to extract the audio track and sends only that audio to Gemini. The video is
 deleted as soon as processing ends. See [Why audio only](#why-audio-only).
 
-### Rubric from reviewer notes
+### Rubric from reviewer judgements
 
-The rubric was built from the notes human reviewers wrote when grading real classes. Things reviewers
-repeatedly praised or flagged were grouped into criteria, each with a description and a weight.
+The rubric was derived from eight example classes that human reviewers had labelled (two each of
+Excellent, Good, Weak and Known quality issues). Comparing them showed what reviewers actually reward:
+every child getting turns, feedback that explains *why*, a concept that is really taught (a video only
+counts when the teacher pauses it to discuss), and a clear structure. They also showed what does **not**
+matter: quiet tournament play after teaching, or a few minutes of waiting at the start. Teacher-side
+problems (conduct, stepping away, technical trouble, being unprepared) became gates. Only these lessons
+are kept; the example recordings are not part of the project.
+
 The rubric lives in one file, [server/src/config/rubric.js](server/src/config/rubric.js). The Gemini
 prompt, the scoring code and the labels in the interface all read from it, so they can't drift apart.
 
@@ -55,9 +61,10 @@ The same ratings always produce the same label, and the thresholds are easy to a
 
 ### Gates
 
-Some problems should limit a rating however good the rest of the class was. Gates are rules checked
-after the weighted score. When a gate triggers, it caps the label, the result shows a warning
-explaining why, and the reason is stored in `gatesTriggered`.
+Some problems should limit a rating however good the teaching was. Gates are rules checked after the
+weighted score: teacher conduct and stepping away cap the label at Poor; repeated teacher-side technical
+problems or being unprepared cap it at Average; two or more gates together cap it at Poor. The result
+shows a warning explaining why, and the reasons are stored in `gatesTriggered`.
 
 ### Coverage
 
@@ -247,7 +254,9 @@ On a Linux host, make `results/` writable by the container user once: `sudo chow
   microphones and background noise reduce accuracy and coverage.
 - **Model variability.** Scoring is deterministic for a given set of ratings, but the ratings themselves
   can vary between runs. A class near a band boundary may change label when re-assessed.
-- **Small validation set.** Agreement figures from the evaluation script are only as good as the size
+- **Long classes are analysed in ~15-minute parts** and combined, so problems late in the class count;
+  this takes about one Gemini request per part plus one to combine.
+- **Small validation set.** The rubric is based on eight labelled classes. Agreement figures from the evaluation script are only as good as the size
   and spread of the labelled samples.
 - **Language.** The rubric and prompts are written in English. Other languages are untested.
 - **Long recordings** are bounded by the upload limit and the model's input limits.

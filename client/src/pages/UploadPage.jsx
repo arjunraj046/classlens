@@ -56,7 +56,7 @@ export default function UploadPage() {
               Cancel
             </button>
           </div>
-          <ProgressStages stage={job.stage} uploadProgress={job.uploadProgress} />
+          <ProgressStages stage={job.stage} detail={job.stageDetail} uploadProgress={job.uploadProgress} />
           <p className="mt-5 text-xs text-slate-500">
             You can switch to other pages in ClassLens; the assessment keeps running. Closing or refreshing this tab
             stops it.

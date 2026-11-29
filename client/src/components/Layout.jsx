@@ -109,7 +109,12 @@ function JobBanner() {
 
   const working = job.status === 'working';
   const stageLabel = STAGES.find((s) => s.key === job.stage)?.label ?? 'Working';
-  const progress = job.stage === 'uploading' ? ` ${Math.round(job.uploadProgress * 100)}%` : '';
+  const progress =
+    job.stage === 'uploading'
+      ? ` ${Math.round(job.uploadProgress * 100)}%`
+      : job.stageDetail
+        ? ` (${job.stageDetail})`
+        : '';
 
   return (
     <Link

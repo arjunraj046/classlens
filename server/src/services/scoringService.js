@@ -1,4 +1,12 @@
-import { CRITERIA, CRITERION_SCALE, GATES, LABELS, MIN_COVERAGE, RATING_BANDS } from '../config/rubric.js';
+import {
+  CRITERIA,
+  CRITERION_SCALE,
+  GATES,
+  LABELS,
+  MIN_COVERAGE,
+  MULTIPLE_GATES_MAX_LABEL,
+  RATING_BANDS,
+} from '../config/rubric.js';
 
 // Turns the model's per-criterion ratings into the final result.
 // Deterministic: the same ratings always give the same score and label.
@@ -8,6 +16,55 @@ import { CRITERIA, CRITERION_SCALE, GATES, LABELS, MIN_COVERAGE, RATING_BANDS } 
 //   3. Map to a label using RATING_BANDS.
 //   4. Apply gates: each triggered gate caps the label at its maxLabel.
 //   Coverage = share of rubric criteria that could be observed.
+
+const EVIDENCE_PER_PART = 2;
+const LIST_LIMIT = 4;
+
+/**
+ * Combines the analyses of several parts of one class into a single analysis.
+ * parts: [{ startSeconds, durationSeconds, analysis }] with absolute timestamps.
+ *   - Criterion score: average of the parts where it was observed, weighted by part length.
+ *   - Evidence: up to EVIDENCE_PER_PART items from each part, in time order.
+ *   - Gate: triggered if it was triggered in any part.
+ *   - Text fields get a simple fallback; the pipeline normally replaces them with
+ *     Gemini's overall feedback.
+ */
+export function combineParts(parts) {
+  if (parts.length === 1) return parts[0].analysis;
+
+  const criteria = CRITERIA.map((rubric) => {
+    const rated = parts
+      .map((p, index) => ({ index, part: p, c: p.analysis.criteria.find((c) => c.key === rubric.key) }))
+      .filter(({ c }) => c?.observed && typeof c.score === 'number');
+
+    if (rated.length === 0) {
+      return { key: rubric.key, observed: false, score: null, rationale: '', evidence: [] };
+    }
+    const totalSeconds = rated.reduce((sum, r) => sum + r.part.durationSeconds, 0);
+    const score = rated.reduce((sum, r) => sum + r.c.score * r.part.durationSeconds, 0) / totalSeconds;
+    return {
+      key: rubric.key,
+      observed: true,
+      score,
+      rationale: rated.map((r) => `Part ${r.index + 1}: ${r.c.rationale}`).join(' '),
+      evidence: rated.flatMap((r) => r.c.evidence.slice(0, EVIDENCE_PER_PART)),
+    };
+  });
+
+  const gates = GATES.map((gate) => {
+    const hits = parts.map((p) => p.analysis.gates.find((g) => g.key === gate.key)).filter((g) => g?.triggered);
+    return { key: gate.key, triggered: hits.length > 0, evidence: hits.flatMap((g) => g.evidence) };
+  });
+
+  const unique = (lists) => [...new Set(lists.flat())].slice(0, LIST_LIMIT);
+  return {
+    criteria,
+    gates,
+    summary: parts.map((p, i) => `Part ${i + 1}: ${p.analysis.summary}`).join(' '),
+    strengths: unique(parts.map((p) => p.analysis.strengths)),
+    improvements: unique(parts.map((p) => p.analysis.improvements)),
+  };
+}
 
 function userError(message, userMessage) {
   const err = new Error(message);
@@ -40,7 +97,8 @@ export function calculateScore(analysis) {
       key: rubric.key,
       weight: rubric.weight,
       status: observed ? 'observed' : 'not_observed',
-      score: observed ? rated.score : null,
+      // Combined parts give fractional scores; one decimal is enough for display.
+      score: observed ? Math.round(rated.score * 10) / 10 : null,
       rationale: rated?.rationale ?? '',
       evidence: rated?.evidence ?? [],
     };
@@ -69,6 +127,7 @@ export function calculateScore(analysis) {
       label = lowerLabel(label, gate.maxLabel);
     }
   }
+  if (gatesTriggered.length >= 2) label = lowerLabel(label, MULTIPLE_GATES_MAX_LABEL);
 
   return {
     label,

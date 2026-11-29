@@ -65,6 +65,55 @@ async function durationSeconds(filePath, signal) {
   return Number.isFinite(seconds) ? Math.round(seconds) : null;
 }
 
+/**
+ * Splits extracted audio into roughly equal parts of about `targetSeconds`.
+ * Short audio (under 1.5x the target) stays as one part: the original file is returned.
+ * Part files are temp files in os.tmpdir(); the caller deletes them.
+ *
+ * Returns [{ path, startSeconds, durationSeconds }] in order.
+ */
+export async function splitAudio(audio, targetSeconds, { signal } = {}) {
+  const total = audio.durationSeconds;
+  const count = Math.max(1, Math.round(total / targetSeconds));
+  if (count === 1 || total < targetSeconds * 1.5) {
+    return [{ path: audio.path, startSeconds: 0, durationSeconds: total }];
+  }
+
+  const partSeconds = Math.ceil(total / count);
+  const prefix = path.join(os.tmpdir(), `classlens-${crypto.randomUUID()}-part`);
+  try {
+    await run(
+      'ffmpeg',
+      ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i', audio.path,
+        '-f', 'segment', '-segment_time', String(partSeconds), '-c', 'copy', `${prefix}%03d.mp3`],
+      signal,
+    );
+  } catch (err) {
+    await removeParts(prefix);
+    throw err;
+  }
+
+  const dir = path.dirname(prefix);
+  const base = path.basename(prefix);
+  const files = (await fs.readdir(dir)).filter((f) => f.startsWith(base)).sort();
+  const parts = [];
+  let start = 0;
+  for (const file of files) {
+    const partPath = path.join(dir, file);
+    const seconds = (await durationSeconds(partPath, signal)) ?? partSeconds;
+    parts.push({ path: partPath, startSeconds: start, durationSeconds: seconds });
+    start += seconds;
+  }
+  return parts;
+}
+
+async function removeParts(prefix) {
+  const dir = path.dirname(prefix);
+  const base = path.basename(prefix);
+  const files = (await fs.readdir(dir)).filter((f) => f.startsWith(base));
+  await Promise.all(files.map((f) => fs.rm(path.join(dir, f), { force: true })));
+}
+
 export async function extractAudio(inputPath, { signal } = {}) {
   let hasAudio;
   try {

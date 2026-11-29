@@ -12,6 +12,7 @@ const IDLE = {
   status: 'idle', // idle | working | done
   file: null,
   stage: 'uploading',
+  stageDetail: null, // e.g. "Part 2 of 4"
   uploadProgress: 0,
   result: null,
   error: null,
@@ -47,13 +48,13 @@ export function AssessmentJobProvider({ children }) {
   const start = useCallback(async () => {
     const controller = new AbortController();
     abortRef.current = controller;
-    setJob((j) => ({ ...j, status: 'working', stage: 'uploading', uploadProgress: 0, error: null }));
+    setJob((j) => ({ ...j, status: 'working', stage: 'uploading', stageDetail: null, uploadProgress: 0, error: null }));
 
     try {
       const result = await uploadForAssessment(job.file, password, {
         signal: controller.signal,
         onUploadProgress: (uploadProgress) => setJob((j) => ({ ...j, uploadProgress })),
-        onStage: (stage) => setJob((j) => ({ ...j, stage })),
+        onStage: (stage, stageDetail = null) => setJob((j) => ({ ...j, stage, stageDetail })),
       });
       setJob((j) => ({ ...j, status: 'done', result }));
     } catch (err) {
