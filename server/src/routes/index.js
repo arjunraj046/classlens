@@ -5,6 +5,7 @@ import { getHealth } from '../controllers/healthController.js';
 import { getConfig, checkAuth } from '../controllers/configController.js';
 import { analyze } from '../controllers/analyzeController.js';
 import { listAssessments, getAssessment } from '../controllers/assessmentsController.js';
+import { listErrors } from '../controllers/errorLogController.js';
 
 const router = Router();
 
@@ -18,5 +19,6 @@ router.get('/auth/check', requireAppPassword, checkAuth);
 router.post('/analyze', requireAppPassword, uploadRecording, analyze);
 router.get('/assessments', requireAppPassword, listAssessments);
 router.get('/assessments/:id', requireAppPassword, getAssessment);
+router.get('/logs', requireAppPassword, listErrors);
 
 export default router;

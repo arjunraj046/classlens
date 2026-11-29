@@ -15,6 +15,9 @@ timestamped evidence for every part of the rating.
   - one card per rubric criterion with a score (or *Not observed*), a rationale and timestamped evidence
   - a warning if a quality gate capped the rating
 - Optionally keeps a history of the 20 most recent assessments for 30 days (needs MongoDB).
+- Records failed assessments (stage, error, AI rate limits) on an **Error log** page, kept for 30 days.
+- Lets you move between pages while an assessment runs, and cancel it. A cancelled or abandoned upload
+  stops processing on the server.
 - Optionally requires a shared app password.
 
 ## Approach
@@ -83,6 +86,7 @@ evidence the score rests on. Treat low-coverage results with caution.
 | Transcripts | Not stored or logged. Evidence is a short observation plus a timestamp, not a quote. |
 | Results | Saved to MongoDB only if it is configured: label, scores, summary, rationales and evidence notes. Deleted automatically after 30 days (TTL index). |
 | Logs | Error names and messages only. No prompts, model responses, transcripts or filenames. |
+| Error log | For each failed assessment: time, stage, error name and message (truncated), file size, model. No filename or content. Deleted after 30 days. |
 | Secrets | Environment variables only. `.env` is excluded from git and from the Docker image. |
 | Access | Optional shared password, sent as the `x-app-password` header, compared in constant time and kept only in the browser's memory. |
 
@@ -128,9 +132,10 @@ pipeline and streams progress back as newline-delimited JSON (`extracting` → `
 | `POST /api/analyze` | password | Upload (`file` field) and assess |
 | `GET /api/assessments` | password | Latest 20 assessments (503 without a database) |
 | `GET /api/assessments/:id` | password | One saved assessment |
+| `GET /api/logs` | password | Latest 50 failed assessments (503 without a database) |
 
 MongoDB is optional. Without `MONGODB_URI`, or if the database is down, assessments still work; they
-just aren't saved, and the History page is hidden.
+just aren't saved, and the History and Error log pages are hidden.
 
 ## Running with Docker
 

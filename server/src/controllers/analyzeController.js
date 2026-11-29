@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises';
+import { env } from '../config/env.js';
 import { runPipeline } from '../services/pipelineService.js';
 import { saveAssessment } from '../services/assessmentService.js';
+import { recordAnalysisError } from '../services/errorLogService.js';
 
 // POST /api/analyze
 //
@@ -13,12 +15,16 @@ import { saveAssessment } from '../services/assessmentService.js';
 //   {"stage":"scoring"}
 //   {"type":"result","result":{...,"id":"..."|null}}
 //   or, at any point: {"type":"error","status":429|500,"error":"message"}
+//
+// Failures are recorded for the Error log page (no filenames or content).
 
 const AI_BUSY_MESSAGE = 'The AI service is busy right now. Please wait a minute and try again.';
 const GENERIC_MESSAGE = 'The class could not be assessed. Please try again.';
 
 export async function analyze(req, res) {
   const uploadPath = req.file.path;
+  const startedAt = Date.now();
+  let stage = 'uploading';
 
   res.status(200);
   res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
@@ -35,10 +41,14 @@ export async function analyze(req, res) {
 
   try {
     const result = await runPipeline(uploadPath, {
-      onStage: (stage) => send({ stage }),
+      onStage: (next) => {
+        stage = next;
+        send({ stage: next });
+      },
       signal: controller.signal,
     });
     controller.signal.throwIfAborted();
+    stage = 'saving';
     const id = await saveAssessment(result);
     send({ type: 'result', result: { ...result, id } });
   } catch (err) {
@@ -47,12 +57,22 @@ export async function analyze(req, res) {
       return;
     }
     // Log only the error's name/message; never request content or transcripts.
-    console.error(`Analysis failed: ${err.name}: ${err.message}`);
+    console.error(`Analysis failed at ${stage}: ${err.name}: ${err.message}`);
     const busy = err.status === 429;
-    send({
-      type: 'error',
-      status: busy ? 429 : 500,
-      error: busy ? AI_BUSY_MESSAGE : GENERIC_MESSAGE,
+    const status = busy ? 429 : 500;
+    const userMessage = busy ? AI_BUSY_MESSAGE : GENERIC_MESSAGE;
+
+    send({ type: 'error', status, error: userMessage });
+
+    await recordAnalysisError({
+      stage,
+      status,
+      errorName: err.name,
+      message: err.message,
+      userMessage,
+      fileSizeMb: Math.round((req.file.size / (1024 * 1024)) * 10) / 10,
+      secondsBeforeFailure: Math.round((Date.now() - startedAt) / 100) / 10,
+      model: env.GEMINI_MODEL,
     });
   } finally {
     await fs.rm(uploadPath, { force: true });

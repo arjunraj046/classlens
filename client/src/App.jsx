@@ -9,6 +9,7 @@ import PasswordScreen from './components/PasswordScreen.jsx';
 import UploadPage from './pages/UploadPage.jsx';
 import AssessmentPage from './pages/AssessmentPage.jsx';
 import HistoryPage from './pages/HistoryPage.jsx';
+import LogsPage from './pages/LogsPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 export default function App() {
@@ -69,6 +70,7 @@ function Shell() {
         <Route path="/" element={<UploadPage />} />
         <Route path="/assessment/:id" element={<AssessmentPage />} />
         <Route path="/history" element={<HistoryPage />} />
+        <Route path="/logs" element={<LogsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Layout>

@@ -54,6 +54,11 @@ export async function getAssessments(password) {
   return res.json();
 }
 
+export async function getErrorLog(password) {
+  const res = await request('/api/logs', password);
+  return res.json();
+}
+
 export async function getAssessment(id, password) {
   const res = await request(`/api/assessments/${encodeURIComponent(id)}`, password);
   return res.json();

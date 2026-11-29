@@ -46,6 +46,10 @@ API (password-protected routes use header `x-app-password`; open when APP_PASSWO
   `{"stage":"extracting"|"analysing"|"scoring"}` lines, then `{"type":"result","result":{...,id}}`
   or `{"type":"error","status":429|500,"error":"..."}`. Contract for the services is in their file headers.
 - `GET /api/assessments` (latest 20) and `GET /api/assessments/:id`: 503 without DB.
+- `GET /api/logs`: latest 50 failed assessments (model `AnalysisError`, 30-day TTL), recorded by
+  `recordAnalysisError` in analyzeController. Never put filenames or content in these records.
+- `/api/analyze` aborts the pipeline when the client disconnects (signal passed to the services).
+- Password guard: 10 wrong passwords per IP in 15 minutes -> 429 (`trust proxy` = 1).
 - After a successful analysis, `saveAssessment(result)` stores it; it never throws and returns the id or null.
 - Assessments expire after 30 days (TTL index on `createdAt`, created in `connectDb`).
 - `server/scripts/insertSampleAssessment.js` inserts one SAMPLE record for testing the UI.
@@ -61,7 +65,9 @@ waits 10 s between files, prints a report and writes `results/eval.json`.
 Run in Docker with `docker compose run --rm evaluate` (mounts `./samples` read-only and `./results`).
 `samples/` and `results/` are git- and docker-ignored; they may contain real recordings.
 
-Client routes: `/` upload, `/assessment/:id` saved result, `/history` (link hidden when DB is off).
+Client routes (side panel on desktop, tab row on mobile): `/` upload, `/assessment/:id` saved result,
+`/history` and `/logs` (both hidden when DB is off). The running assessment lives in `AssessmentJob.jsx`
+(above the routes), so it survives page changes.
 The password is kept only in React state; any 401 returns the user to the password screen.
 
 - Development: run the server (`cd server && npm run dev`, port 3000) and client (`cd client && npm run dev`, port 5173). Vite proxies `/api` to `localhost:3000`.
