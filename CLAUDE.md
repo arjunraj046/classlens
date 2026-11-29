@@ -34,6 +34,9 @@ Production: Oracle Cloud server (SSH alias `mozhi-server`), code in `~/classlens
 https://classlens.mozhiai.duckdns.org:3001. The server also runs Mozhi (owns 80/443): never edit or
 restart Mozhi's containers or files. Server `.env` sets COMPOSE_FILE so `docker compose` includes the overlay.
 Update: copy code (excluding .env, node_modules, dist, samples, results) to `~/classlens`, then `docker compose up --build -d`.
+TEMPORARY: port 3001 is blocked by the OCI security list, so ClassLens is also served at
+https://classlens.mozhiai.duckdns.org through Mozhi's running nginx (deploy/nginx/classlens-via-mozhi.conf,
+applied at runtime). This disappears when Mozhi's web container is recreated; re-apply with the commands in that file.
 
 API (password-protected routes use header `x-app-password`; open when APP_PASSWORD is unset):
 - `GET /api/health` -> `{status, db: connected|disabled|error}` (public)
