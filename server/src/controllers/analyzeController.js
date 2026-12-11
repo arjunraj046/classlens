@@ -13,6 +13,7 @@ import { recordAnalysisError } from '../services/errorLogService.js';
 //   {"stage":"extracting"}
 //   {"stage":"analysing","detail":"Part 1 of 4"}   (detail is optional)
 //   {"stage":"scoring"}
+//   {"type":"ping"}                                (every 20 s, keeps proxies and mobile networks from timing out)
 //   {"type":"result","result":{...,"id":"..."|null}}
 //   or, at any point: {"type":"error","status":429|500,"error":"message"}
 //
@@ -50,9 +51,10 @@ export async function analyze(req, res) {
   res.on('close', () => {
     if (!res.writableEnded) controller.abort();
   });
+  const heartbeat = setInterval(() => send({ type: 'ping' }), 20_000);
 
   try {
-    const result = await runPipeline(uploadPath, {
+    const { partScores, ...result } = await runPipeline(uploadPath, {
       onStage: (next, detail) => {
         stage = next;
         stageDetail = detail;
@@ -82,7 +84,7 @@ export async function analyze(req, res) {
     await recordAnalysisError({
       ...classInfo,
       stage,
-      stageDetail,
+      stageDetail: err.stageDetail ?? stageDetail,
       status,
       errorName: err.name,
       message: err.message,
@@ -92,6 +94,7 @@ export async function analyze(req, res) {
       model: env.GEMINI_MODEL,
     });
   } finally {
+    clearInterval(heartbeat);
     await fs.rm(uploadPath, { force: true });
     res.end();
   }

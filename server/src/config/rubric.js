@@ -20,7 +20,27 @@ export const CALIBRATION_NOTES = [
   'Feedback such as a bare "no" or an automatic "excellent move" without explaining why is weak feedback.',
   'The best classes give every child several turns, check understanding, explain why wrong answers fail, and end with a recap or homework.',
   'A class that only runs puzzles or games without teaching a concept is weak even if the children are busy.',
+  'A class can still be Good with one or two minor issues, such as a few minutes of waiting or a rude word from a child that the teacher lets pass.',
+  'Positive signs: a child is asked to explain the idea back, quick checks such as a thumbs-up, new children are welcomed, and the teacher protects children\'s privacy (for example stops a child sharing a phone number).',
 ];
+
+// What each rating looked like in the reviewer-labelled examples (no names, no quotes).
+export const REFERENCE_PROFILES = {
+  Excellent:
+    'Every child gets several turns (hands raised, answers given one at a time), the concept is explained and ' +
+    'checked for understanding, wrong moves are explained, videos are paused for questions and discussion, ' +
+    'misbehaviour is handled kindly, and the class ends with homework or a recap. Rapport-building at the start is fine.',
+  Good:
+    'Interactive puzzles with turns and hints, a real topic taught (sometimes with a video), a recap or homework; ' +
+    'minor issues such as waiting at the start, a stretch of silent independent games at the end, or a small lapse left unaddressed.',
+  Average:
+    'Some teaching and some interaction, but uneven: a topic is covered without checking understanding, feedback is ' +
+    'often short, some children get few turns, or the lesson lacks a clear wrap-up.',
+  Poor:
+    'Either shallow teaching (no new concept, a long video played instead of teaching, answers met with a bare "no" ' +
+    'or automatic praise, then a long tournament) or teacher-side problems (wrong device, repeated "can you hear me", ' +
+    'stepping away for calls, asking children for links, swearing, money prizes, long personal conversations).',
+};
 
 export const CRITERIA = [
   {
@@ -65,12 +85,14 @@ export const CRITERIA = [
 // Each criterion is scored on this scale by the model.
 export const CRITERION_SCALE = { min: 1, max: 5 };
 
+// Anchored to the reviewer ratings in REFERENCE_PROFILES, so a criterion that looks
+// like the Excellent examples gets a 5, like the Good examples a 4, and so on.
 export const SCALE_GUIDE = {
-  1: 'Very poor: clearly absent or harmful to learning',
-  2: 'Weak: present but with frequent problems, or good moments outweighed by poor stretches',
-  3: 'Adequate: what a typical class looks like; acceptable with clear room to improve',
-  4: 'Good: consistently solid across the whole part, only minor issues',
-  5: 'Excellent: rare; consistently strong throughout, a model example for other teachers',
+  1: 'Very poor: absent or harmful to learning',
+  2: 'Weak: like the Poor examples (shallow, bare feedback, little real teaching)',
+  3: 'Average: present but uneven, with clear gaps',
+  4: 'Good: like the Good examples; solid with minor issues',
+  5: 'Excellent: like the Excellent examples; strong and consistent',
 };
 
 // Labels from worst to best.
@@ -108,7 +130,9 @@ export const GATES = [
     label: 'Teacher-side technical problems',
     description:
       'Repeated problems on the teacher side that disrupt teaching: children often cannot hear the teacher ' +
-      'or see the board, or the teacher is on the wrong device or account. Brief one-off glitches do not count.',
+      'or see the board, or the teacher is on the wrong device or account. Brief one-off glitches do not count, ' +
+      "and neither do problems caused by a child's device, microphone or connection (for example echo from a " +
+      'child joining on two devices).',
     maxLabel: 'Average',
   },
   {

@@ -1,8 +1,21 @@
+# Sized for a small shared server (2 CPU cores, 12 GB RAM, also running another app).
+# Limits keep ClassLens from starving its neighbours; logs are rotated so they can't fill the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   classlens:
     build: .
     image: classlens:latest
     env_file: .env
+    # Reaps ffmpeg child processes and forwards stop signals.
+    init: true
+    cpus: 1.5
+    mem_limit: 1536m
+    logging: *logging
     environment:
       # Pinned so the port mapping below always matches, whatever PORT is in .env.
       PORT: 3000
@@ -32,6 +45,11 @@ services:
 
   mongo:
     image: mongo:7
+    # The default cache takes half the machine's RAM; this app stores only small records.
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
+    cpus: 0.5
+    mem_limit: 512m
+    logging: *logging
     volumes:
       - mongo-data:/data/db
     # Only reachable from this machine (for local dev), never from outside.

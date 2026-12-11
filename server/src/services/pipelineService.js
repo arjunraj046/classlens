@@ -2,22 +2,32 @@ import fs from 'node:fs/promises';
 import { env } from '../config/env.js';
 import { PART_TARGET_SECONDS } from '../config/rubric.js';
 import { extractAudio, splitAudio } from './audioService.js';
-import { analyseAudio, writeOverallFeedback } from './geminiService.js';
+import { analyseAudio, rateWholeClass } from './geminiService.js';
 import { calculateScore, combineParts } from './scoringService.js';
+
+// Tuned for a small shared server (2 CPU cores, also running another app):
+// ffmpeg work is CPU-bound, so at most MAX_ACTIVE_ASSESSMENTS run at once and the
+// rest wait in a queue. Gemini calls are network-bound, so parts run in parallel.
+const MAX_ACTIVE_ASSESSMENTS = 2;
+const PART_CONCURRENCY = 3;
 
 /**
  * Runs the full assessment on one recording:
- *   extract audio -> split into ~15 min parts -> Gemini rates each part ->
- *   combine in code -> Gemini writes overall feedback (text only) -> score in code.
+ *   extract audio -> split into ~15 min parts -> Gemini rates the parts (in parallel) ->
+ *   combine in code -> Gemini rates the whole class from all part findings (text only) ->
+ *   label calculated in code.
  *
  * Does not save anything and does not delete the input file (the caller owns it).
  * All audio temp files are deleted here.
  *
  * onStage(stage, detail?) reports progress: 'extracting' | 'analysing' | 'scoring',
- * with detail such as "Part 2 of 4" while analysing.
+ * with detail such as "1 of 4 parts done" while analysing.
  * Aborting `signal` stops the pipeline; the services receive it too.
+ * A failure while analysing a part carries err.stageDetail ("Part 2 of 4").
  */
 export async function runPipeline(inputPath, { onStage = () => {}, signal } = {}) {
+  if (!hasFreeSlot()) onStage('extracting', 'Waiting for another assessment to finish');
+  await acquireSlot(signal);
   const tempFiles = new Set();
   try {
     signal?.throwIfAborted();
@@ -28,27 +38,34 @@ export async function runPipeline(inputPath, { onStage = () => {}, signal } = {}
     const segments = await splitAudio(audio, PART_TARGET_SECONDS, { signal });
     for (const s of segments) tempFiles.add(s.path);
 
-    const parts = [];
-    for (const [index, segment] of segments.entries()) {
-      signal?.throwIfAborted();
-      onStage('analysing', segments.length > 1 ? `Part ${index + 1} of ${segments.length}` : undefined);
-      const analysis = await analyseAudio(segment.path, {
-        mimeType: audio.mimeType,
-        part: index + 1,
-        parts: segments.length,
-        startSeconds: segment.startSeconds,
-        durationSeconds: segment.durationSeconds,
-        signal,
-      });
-      parts.push({ ...segment, analysis: shiftTimestamps(analysis, segment.startSeconds, index + 1) });
-      if (segment.path !== audio.path) await fs.rm(segment.path, { force: true }); // no longer needed
-    }
+    const total = segments.length;
+    let done = 0;
+    onStage('analysing', total > 1 ? `Analysing ${total} parts` : undefined);
+    const parts = await mapWithLimit(segments, PART_CONCURRENCY, signal, async (segment, index, partSignal) => {
+      try {
+        const analysis = await analyseAudio(segment.path, {
+          mimeType: audio.mimeType,
+          part: index + 1,
+          parts: total,
+          startSeconds: segment.startSeconds,
+          durationSeconds: segment.durationSeconds,
+          signal: partSignal,
+        });
+        if (segment.path !== audio.path) await fs.rm(segment.path, { force: true }); // no longer needed
+        done += 1;
+        if (total > 1 && done < total) onStage('analysing', `${done} of ${total} parts done`);
+        return { ...segment, analysis: shiftTimestamps(analysis, segment.startSeconds, index + 1) };
+      } catch (err) {
+        if (total > 1) err.stageDetail ??= `Part ${index + 1} of ${total}`;
+        throw err;
+      }
+    });
 
     const combined = combineParts(parts);
     if (parts.length > 1) {
       signal?.throwIfAborted();
-      onStage('analysing', 'Combining the parts');
-      await addOverallFeedback(combined, parts, signal);
+      onStage('analysing', 'Rating the whole class');
+      await addWholeClassRating(combined, parts, signal);
     }
 
     signal?.throwIfAborted();
@@ -56,37 +73,127 @@ export async function runPipeline(inputPath, { onStage = () => {}, signal } = {}
     return {
       ...calculateScore(combined),
       durationSeconds: audio.durationSeconds,
-      model: env.GEMINI_MODEL,
+      // Usually one model; two if the fallback answered for some parts.
+      model: [...new Set(parts.map((p) => p.analysis.model ?? env.GEMINI_MODEL))].join(', '),
+      // Per-part scores, for the evaluation script only (not saved or sent to the browser).
+      partScores: parts.map((p) => ({
+        from: formatClock(p.startSeconds),
+        scores: Object.fromEntries(p.analysis.criteria.map((c) => [c.key, c.observed ? c.score : null])),
+        gates: p.analysis.gates.filter((g) => g.triggered).map((g) => g.key),
+      })),
     };
   } finally {
     await Promise.all([...tempFiles].map((p) => fs.rm(p, { force: true })));
+    releaseSlot();
   }
 }
 
-/** Replaces the combined text fields with Gemini's whole-class feedback; keeps the fallback on failure. */
-async function addOverallFeedback(combined, parts, signal) {
+// ---------- Limits ----------
+
+let active = 0;
+const waiting = [];
+
+function hasFreeSlot() {
+  return active < MAX_ACTIVE_ASSESSMENTS;
+}
+
+/** Waits until fewer than MAX_ACTIVE_ASSESSMENTS are running. Rejects if `signal` aborts first. */
+function acquireSlot(signal) {
+  signal?.throwIfAborted();
+  if (hasFreeSlot()) {
+    active += 1;
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const entry = { resolve };
+    waiting.push(entry);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        const i = waiting.indexOf(entry);
+        if (i !== -1) {
+          waiting.splice(i, 1);
+          reject(signal.reason);
+        }
+      },
+      { once: true },
+    );
+  });
+}
+
+/** Hands the slot to the next waiting assessment, or frees it. */
+function releaseSlot() {
+  const next = waiting.shift();
+  if (next) next.resolve();
+  else active -= 1;
+}
+
+/**
+ * Runs fn(item, index) for every item, at most `limit` at a time, and returns the
+ * results in order. If one fails, the others are aborted and the first error is thrown.
+ */
+async function mapWithLimit(items, limit, signal, fn) {
+  const stop = new AbortController();
+  const combined = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
+  const results = new Array(items.length);
+  let next = 0;
+
+  async function worker() {
+    while (next < items.length) {
+      combined.throwIfAborted();
+      const index = next;
+      next += 1;
+      results[index] = await fn(items[index], index, combined);
+    }
+  }
+
+  try {
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  } catch (err) {
+    stop.abort();
+    throw err;
+  }
+  return results;
+}
+
+/**
+ * Replaces the combined scores and text with Gemini's whole-class rating, made from the
+ * findings of every part. Keeps the duration-weighted part averages if that step fails.
+ */
+async function addWholeClassRating(combined, parts, signal) {
   const partsSummary = parts.map((p, i) => ({
     part: i + 1,
     from: formatClock(p.startSeconds),
     to: formatClock(p.startSeconds + p.durationSeconds),
     summary: p.analysis.summary,
-    criteria: p.analysis.criteria.map(({ key, score, rationale, evidence }) => ({ key, score, rationale, evidence })),
+    criteria: p.analysis.criteria.map(({ key, observed, score, rationale, evidence }) => ({
+      key,
+      score: observed ? score : null,
+      rationale,
+      evidence,
+    })),
     strengths: p.analysis.strengths,
     improvements: p.analysis.improvements,
   }));
+  const triggeredGates = combined.gates
+    .filter((g) => g.triggered)
+    .map((g) => ({ key: g.key, evidence: g.evidence }));
 
   try {
-    const feedback = await writeOverallFeedback(combined, partsSummary, { signal });
-    combined.summary = feedback.summary;
-    if (feedback.strengths.length) combined.strengths = feedback.strengths;
-    if (feedback.improvements.length) combined.improvements = feedback.improvements;
-    for (const { key, rationale } of feedback.rationales) {
-      const criterion = combined.criteria.find((c) => c.key === key);
-      if (criterion?.observed && rationale) criterion.rationale = rationale;
+    const rating = await rateWholeClass(partsSummary, triggeredGates, { signal });
+    combined.summary = rating.summary;
+    if (rating.strengths.length) combined.strengths = rating.strengths;
+    if (rating.improvements.length) combined.improvements = rating.improvements;
+    for (const rated of rating.criteria) {
+      const criterion = combined.criteria.find((c) => c.key === rated.key);
+      if (!criterion || !rated.observed || typeof rated.score !== 'number') continue;
+      criterion.observed = true;
+      criterion.score = rated.score;
+      if (rated.rationale) criterion.rationale = rated.rationale;
     }
   } catch (err) {
     if (signal?.aborted) throw err;
-    console.warn(`Overall feedback failed, using per-part text (${err.name})`);
+    console.warn(`Whole-class rating failed, using part averages (${err.name})`);
   }
 }
 

@@ -172,6 +172,9 @@ async function main() {
         exact: diff === 0,
         withinOne: Math.abs(diff) <= 1,
         durationSeconds: result.durationSeconds,
+        model: result.model,
+        // Per-part scores and gates, for tuning bands and weights without re-running Gemini.
+        partScores: result.partScores,
       });
       console.log(`${result.label} (human: ${humanLabel})`);
     } catch (err) {

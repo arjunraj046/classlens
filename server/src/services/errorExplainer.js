@@ -14,11 +14,13 @@ const RULES = [
   {
     test: (e) => e.status === 429 || e.errorName === 'GeminiBusyError' || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(e.message),
     title: 'AI service busy or quota reached',
-    what: 'Google Gemini refused the request because too many requests were made, or its servers were overloaded.',
+    what:
+      'Google Gemini refused the request because too many requests were made, or its servers were overloaded. ' +
+      'ClassLens already retried for about a minute (the last tries on the fallback model) before giving up.',
     cause:
       'The API key has limits on requests per minute, requests per day and tokens per minute (lower on the free tier, ' +
       'and shared with any other app using the same key). A long class needs one request per 15-minute part plus one ' +
-      'to combine them. A 503 means Google itself was overloaded.',
+      'to rate the whole class. A 503 means Google itself was overloaded.',
     action:
       'Wait a minute and upload again. If this happens often, check the limits in Google AI Studio, avoid running ' +
       'several assessments at once, or move to a paid-tier key.',

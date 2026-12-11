@@ -10,9 +10,10 @@ timestamped evidence for every part of the rating.
 - **Password:** `ArjunClassLens2026`
 
 Upload a class recording, enter a class name (and optionally a class/batch ID), and click
-**Assess class**. A one-hour class takes a few minutes. Recordings are deleted from the server and from
-Google as soon as the assessment finishes. The demo uses a free-tier Gemini key, so if many assessments
-run at once you may see "AI service is busy"; wait a minute and try again.
+**Assess class**. Once uploaded, a one-hour class takes about a minute to assess. Recordings are deleted
+from the server as soon as the assessment finishes, and the audio sent to Google is not stored there.
+The demo uses a free-tier Gemini key: busy errors are retried automatically (with a fallback model), but
+if Google is overloaded for a long time you may still see "AI service is busy".
 
 ## What it does
 
@@ -61,8 +62,12 @@ prompt, the scoring code and the labels in the interface all read from it, so th
 
 ### Deterministic scoring
 
-The model never chooses the final label. For each criterion, Gemini returns a score on a fixed scale
-(or *not observed*), a rationale and timestamped evidence. Code turns those ratings into the result:
+The model never chooses the final label. Long classes are split into ~15-minute parts that Gemini
+reviews in parallel, each with scores, rationales and timestamped evidence. A final text-only step then
+rates each criterion for the **whole class** from all the part findings, so a warm-up or a quiet game
+phase doesn't drag down the teaching score (classes move through phases). The 1–5 scale is anchored to
+the reviewer-labelled examples: a criterion that looks like the Excellent examples gets a 5, like the
+Good examples a 4. Code turns those ratings into the result:
 
 1. Calculate a weighted average of the observed criteria. Weights are re-normalised over the criteria
    that were observed.
@@ -217,6 +222,7 @@ cd client && npm ci && npm run dev              # UI on http://localhost:5173 (p
 | --- | --- | --- | --- |
 | `GEMINI_API_KEY` | yes | | Gemini API key (Google AI Studio). |
 | `GEMINI_MODEL` | yes | | Gemini model name, e.g. `gemini-3.1-flash-lite`. Must accept audio input. |
+| `GEMINI_FALLBACK_MODEL` | no | | Second model for the last retries when the main one reports high demand, e.g. `gemini-3.5-flash-lite`. |
 | `PORT` | no | `3000` | Port the server listens on. Docker Compose pins it to 3000 inside the container. |
 | `APP_PASSWORD` | no | | If set, the app asks for this password before anything else. |
 | `MAX_UPLOAD_MB` | no | `1000` | Maximum upload size in MB. Keep the nginx `client_max_body_size` at least this large. |
@@ -267,15 +273,16 @@ On a Linux host, make `results/` writable by the container user once: `sudo chow
   microphones and background noise reduce accuracy and coverage.
 - **Model variability.** Scoring is deterministic for a given set of ratings, but the ratings themselves
   can vary between runs. A class near a band boundary may change label when re-assessed.
-- **Long classes are analysed in ~15-minute parts** and combined, so problems late in the class count;
-  this takes about one Gemini request per part plus one to combine.
+- **Long classes are analysed in ~15-minute parts** (three at a time) plus one whole-class rating
+  request, so problems late in the class count.
 - **Small validation set.** The rubric is based on eight labelled classes. Agreement figures from the evaluation script are only as good as the size
   and spread of the labelled samples.
 - **Language.** The rubric and prompts are written in English. Other languages are untested.
 - **Long recordings** are bounded by the upload limit and the model's input limits.
-- **No job queue.** Each upload is processed inside its own request. Many simultaneous uploads compete
-  for CPU (ffmpeg) and Gemini quota. A Gemini rate limit (429) is shown as "AI service is busy" and
-  is not retried automatically.
+- **Small queue, no background jobs.** At most two assessments run at once (sized for a 2-core server);
+  others wait their turn. Each one runs inside its upload request, so closing the tab cancels it.
+  Busy and rate-limit errors from Gemini are retried for about a minute, the later tries on
+  `GEMINI_FALLBACK_MODEL`; after that the user sees "AI service is busy".
 - **Simple access control.** There is one shared password, with no user accounts or audit log. The
   password is kept in memory, so you enter it again after a page refresh.
 - **History** shows up to 50 matching assessments and keeps them for 30 days.

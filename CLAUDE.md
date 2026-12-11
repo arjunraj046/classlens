@@ -55,8 +55,13 @@ API (password-protected routes use header `x-app-password`; open when APP_PASSWO
 - Assessments expire after 30 days (TTL index on `createdAt`, created in `connectDb`).
 - `server/scripts/insertSampleAssessment.js` inserts one SAMPLE record for testing the UI.
 
-Pipeline: `runPipeline(path)` in `src/services/pipelineService.js` (extract -> Gemini -> score, no saving).
-Used by `/api/analyze` and by the evaluation script.
+Pipeline: `runPipeline(path)` in `src/services/pipelineService.js`: extract -> split into ~15 min parts ->
+Gemini rates parts (3 in parallel, audio sent inline) -> Gemini rates the whole class from the part findings
+(text only) -> label calculated in code. No saving. Used by `/api/analyze` and by the evaluation script.
+At most 2 assessments run at once (queue in pipelineService); ffmpeg runs at low priority.
+Gemini 429/5xx are retried; later tries use `GEMINI_FALLBACK_MODEL` (server and local: gemini-3.5-flash-lite).
+Server sizing: Oracle ARM, 2 cores, 12 GB, shared with Mozhi. docker-compose.yml sets cpus/mem limits,
+log rotation and a 0.25 GB MongoDB cache for that reason.
 
 ## Evaluation
 

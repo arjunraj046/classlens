@@ -27,6 +27,14 @@ function userError(message, userMessage) {
 function run(command, args, signal) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { signal, stdio: ['ignore', 'pipe', 'pipe'] });
+    // Run below normal priority so other apps on a small shared server stay responsive.
+    if (child.pid) {
+      try {
+        os.setPriority(child.pid, 10);
+      } catch {
+        // Not allowed on this system; run at normal priority.
+      }
+    }
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => {

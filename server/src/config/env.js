@@ -13,6 +13,8 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   GEMINI_API_KEY: z.string({ error: 'is required' }),
   GEMINI_MODEL: z.string({ error: 'is required' }),
+  // Used for the last retries when GEMINI_MODEL is overloaded ("high demand").
+  GEMINI_FALLBACK_MODEL: z.string().optional(),
   APP_PASSWORD: z.string().optional(),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(1000),
   MONGODB_URI: z.string().optional(),
