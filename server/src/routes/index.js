@@ -7,19 +7,14 @@ import { analyze } from '../controller/analysis.controller.js';
 import { listAssessments, getAssessment } from '../controller/assessment.controller.js';
 import { listErrors } from '../controller/errorLog.controller.js';
 
-// All API routes, mounted at /api in server.js.
 const router = Router();
 
-// Public
 router.get('/health', healthCheck);
 router.post('/auth/login', login);
 
-// Every route below this line needs a valid JWT.
-router.use(verifyToken);
-
-router.post('/analyze', uploadRecording, analyze);
-router.get('/assessments', listAssessments);
-router.get('/assessments/:id', getAssessment);
-router.get('/logs', listErrors);
+router.post('/analyze', verifyToken, uploadRecording, analyze);
+router.get('/assessments', verifyToken, listAssessments);
+router.get('/assessments/:id', verifyToken, getAssessment);
+router.get('/logs', verifyToken, listErrors);
 
 export default router;
