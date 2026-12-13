@@ -14,7 +14,6 @@ export default function ResultView({ result, rubric }) {
 
   return (
     <div className="space-y-6">
-      {/* Headline */}
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className={`h-1.5 ${style.bar}`} />
         <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between">
@@ -56,7 +55,6 @@ export default function ResultView({ result, rubric }) {
         )}
       </section>
 
-      {/* Gate warning */}
       {gates.length > 0 && (
         <section
           role="alert"
@@ -74,7 +72,6 @@ export default function ResultView({ result, rubric }) {
         </section>
       )}
 
-      {/* Strengths and improvements */}
       <div className="grid gap-4 md:grid-cols-2">
         <ListCard
           title="Strengths"
@@ -90,7 +87,6 @@ export default function ResultView({ result, rubric }) {
         />
       </div>
 
-      {/* Criteria */}
       {result.criteria?.length > 0 && (
         <section>
           <h2 className="mb-3 text-lg font-semibold">Criteria</h2>

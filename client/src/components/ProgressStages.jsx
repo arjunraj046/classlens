@@ -67,7 +67,6 @@ function StageIcon({ state }) {
   return <Circle className="mt-0.5 h-5 w-5 shrink-0 text-slate-300" />;
 }
 
-/** Real time elapsed in the current stage. */
 function ElapsedTime() {
   const [seconds, setSeconds] = useState(0);
 

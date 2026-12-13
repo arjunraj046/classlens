@@ -16,8 +16,8 @@ function escapeRegex(text) {
 
 /**
  * Assessments newest first, summary fields only, up to 50.
- * filters: { search, label, from, to } (checked in controller/assessment.controller.js). search matches
- * class name or ID, case-insensitive; from/to are Dates on createdAt.
+ * filters: { search, label, from, to }. search matches class name or ID,
+ * case-insensitive; from/to are Dates on createdAt.
  */
 export async function fetchAssessments({ search, label, from, to } = {}) {
   const query = {};
@@ -46,7 +46,6 @@ export async function fetchAssessmentById(id) {
   return doc ? toPublic(doc) : null;
 }
 
-/** Latest failed assessments, newest first, up to 50. */
 export async function fetchRecentErrors() {
   const docs = await AnalysisError.find().sort({ createdAt: -1 }).limit(LIST_LIMIT).lean();
   return docs.map(toPublic);

@@ -1,4 +1,3 @@
-// Colour styles for each rating label.
 export const LABEL_STYLES = {
   Excellent: { badge: 'bg-green-600 text-white', bar: 'bg-green-600', dot: 'bg-green-600' },
   Good: { badge: 'bg-green-300 text-green-950', bar: 'bg-green-400', dot: 'bg-green-400' },

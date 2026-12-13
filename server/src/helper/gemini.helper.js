@@ -35,8 +35,6 @@ const MAX_FILE_WAIT_MS = 2 * 60 * 1000;
 // Requests are limited to 20 MB; base64 adds a third, so send up to 14 MB inline.
 const MAX_INLINE_BYTES = 14 * 1024 * 1024;
 
-// ---------- Part analysis (audio) ----------
-
 function rubricText() {
   return {
     criteria: CRITERIA.map((c) => `- ${c.key} (${c.label}): ${c.description}`).join('\n'),
@@ -170,8 +168,6 @@ const partSchema = z.object({
   improvements: z.array(z.string()).default([]),
 });
 
-// ---------- Whole-class rating (text only) ----------
-
 const CLASS_RESPONSE_SCHEMA = {
   type: 'object',
   properties: {
@@ -251,8 +247,6 @@ Write:
 Paraphrase only; no quotes, no children's names. Respond with JSON only.`;
 }
 
-// ---------- Shared helpers ----------
-
 /** Gives rate-limit and overload errors status 429 so the user sees "AI service is busy". */
 function normaliseError(err) {
   if (err?.status === 429 || err?.status === 503) {
@@ -328,8 +322,6 @@ async function waitUntilActive(file, signal) {
   if (current.state === FileState.FAILED) throw new Error('Gemini could not process the audio file');
   return current;
 }
-
-// ---------- Public API ----------
 
 /** Returns the audio as a request part: inline when small, otherwise via the Files API. */
 async function audioPart(audioPath, mimeType, signal) {

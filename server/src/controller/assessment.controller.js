@@ -11,7 +11,6 @@ const filtersSchema = z.object({
   to: dateString.optional(),
 });
 
-// GET /api/assessments?search=&label=&from=YYYY-MM-DD&to=YYYY-MM-DD
 export async function listAssessments(req, res) {
   const unavailable = dbUnavailableMessage('Assessment history');
   if (unavailable) return responseError(res, 503, unavailable);
@@ -31,7 +30,6 @@ export async function listAssessments(req, res) {
   responseSuccess(res, assessments);
 }
 
-// GET /api/assessments/:id
 export async function getAssessment(req, res) {
   const unavailable = dbUnavailableMessage('Assessment history');
   if (unavailable) return responseError(res, 503, unavailable);

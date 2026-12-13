@@ -84,7 +84,6 @@ export const CRITERIA = [
   },
 ];
 
-// Each criterion is scored on this scale by the model.
 export const CRITERION_SCALE = { min: 1, max: 5 };
 
 // Anchored to the reviewer ratings in REFERENCE_PROFILES, so a criterion that looks

@@ -6,7 +6,7 @@ import { RETENTION_DAYS } from './assessment.model.js';
 
 const analysisErrorSchema = new mongoose.Schema(
   {
-    classTitle: { type: String, maxlength: 120 }, // entered by the user on upload
+    classTitle: { type: String, maxlength: 120 },
     classId: { type: String, maxlength: 40 },
     stage: { type: String }, // uploading | extracting | analysing | scoring | saving
     stageDetail: { type: String, maxlength: 50 }, // e.g. "Part 2 of 4"

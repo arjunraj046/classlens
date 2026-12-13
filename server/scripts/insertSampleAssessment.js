@@ -1,5 +1,5 @@
-// Inserts one clearly-labelled SAMPLE assessment so the result and history
-// screens can be checked before real analysis is wired up.
+// Inserts one clearly-labelled SAMPLE assessment, to check the result and history
+// screens without running an analysis.
 //
 //   Docker:  docker compose exec classlens node scripts/insertSampleAssessment.js
 //   Local:   cd server && node scripts/insertSampleAssessment.js

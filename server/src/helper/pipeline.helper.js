@@ -23,7 +23,7 @@ const PART_CONCURRENCY = 3;
  *
  * onStage(stage, detail?) reports progress: 'extracting' | 'analysing' | 'scoring',
  * with detail such as "1 of 4 parts done" while analysing.
- * Aborting `signal` stops the pipeline; the services receive it too.
+ * Aborting `signal` stops the pipeline; the helpers receive it too.
  * A failure while analysing a part carries err.stageDetail ("Part 2 of 4").
  */
 export async function runPipeline(inputPath, { onStage = () => {}, signal } = {}) {
@@ -52,7 +52,7 @@ export async function runPipeline(inputPath, { onStage = () => {}, signal } = {}
           durationSeconds: segment.durationSeconds,
           signal: partSignal,
         });
-        if (segment.path !== audio.path) await fs.rm(segment.path, { force: true }); // no longer needed
+        if (segment.path !== audio.path) await fs.rm(segment.path, { force: true });
         done += 1;
         if (total > 1 && done < total) onStage('analysing', `${done} of ${total} parts done`);
         return { ...segment, analysis: shiftTimestamps(analysis, segment.startSeconds, index + 1) };
@@ -88,8 +88,6 @@ export async function runPipeline(inputPath, { onStage = () => {}, signal } = {}
     releaseSlot();
   }
 }
-
-// ---------- Limits ----------
 
 let active = 0;
 const waiting = [];
@@ -197,8 +195,6 @@ async function addWholeClassRating(combined, parts, signal) {
     console.warn(`Whole-class rating failed, using part averages (${err.name})`);
   }
 }
-
-// ---------- Timestamps ----------
 
 /** Converts timestamps relative to a part into timestamps in the full recording. */
 function shiftTimestamps(analysis, offsetSeconds, partNumber) {

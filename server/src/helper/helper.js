@@ -1,7 +1,5 @@
 import { getDbStatus } from '../config/db.config.js';
 
-// Small helpers shared across the app.
-
 /** Error the user can understand; err.userMessage is shown instead of the generic message. */
 export function userError(message, userMessage) {
   const err = new Error(message);

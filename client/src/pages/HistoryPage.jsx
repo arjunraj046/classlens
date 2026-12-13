@@ -14,7 +14,7 @@ const EMPTY_FILTERS = { search: '', label: '', from: '', to: '' };
 export default function HistoryPage() {
   const { token, handleUnauthorized } = useApp();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [search, setSearch] = useState(''); // what's typed; applied after a short pause
+  const [search, setSearch] = useState('');
   const [items, setItems] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -56,7 +56,6 @@ export default function HistoryPage() {
         <p className="mt-1 text-slate-600">Saved assessments, newest first. Results are kept for 30 days.</p>
       </div>
 
-      {/* Search and filters */}
       <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

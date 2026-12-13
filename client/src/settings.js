@@ -1,4 +1,4 @@
-// Fixed app settings. These used to come from GET /api/config.
+// Fixed app settings.
 // Keep them in step with the server, which still enforces its own copies:
 //   ACCEPTED_EXTENSIONS  <->  server/src/middleware/upload.js
 //   MAX_UPLOAD_MB        <->  MAX_UPLOAD_MB in the server's .env (default 1000)

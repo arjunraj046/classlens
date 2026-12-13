@@ -42,7 +42,7 @@ function isBlocked(ip) {
   const entry = failures.get(ip);
   if (!entry) return false;
   if (Date.now() > entry.resetAt) {
-    failures.delete(ip); // the 15 minutes are over
+    failures.delete(ip);
     return false;
   }
   return entry.count >= MAX_FAILURES;

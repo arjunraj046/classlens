@@ -1,7 +1,6 @@
 import { ACCEPTED_EXTENSIONS, MAX_UPLOAD_MB } from '../settings.js';
 import { formatExtensions } from './format.js';
 
-/** Turns an ApiError into a clear message for the user. */
 export function describeError(err) {
   switch (err?.status) {
     case 401:

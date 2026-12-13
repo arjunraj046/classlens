@@ -31,7 +31,6 @@ const multerUpload = multer({
   },
 }).single('file');
 
-// Wraps multer so upload problems become clear JSON errors with the right status.
 export function uploadRecording(req, res, next) {
   multerUpload(req, res, (err) => {
     if (err?.code === 'LIMIT_FILE_SIZE') {

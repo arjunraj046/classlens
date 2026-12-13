@@ -9,7 +9,6 @@ import HistoryPage from './pages/HistoryPage.jsx';
 import LogsPage from './pages/LogsPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
-// The app always starts at the password screen; the server requires a password.
 export default function App() {
   return (
     <AppProvider>

@@ -32,8 +32,6 @@ const HUMAN_LABEL_MAP = {
   'known quality issues': 'Poor',
 };
 
-// ---------- CSV ----------
-
 /** Minimal CSV parser: handles quoted fields (with commas and "" escapes) and CRLF. */
 function parseCsv(text) {
   const rows = [];
@@ -104,8 +102,6 @@ async function readLabels() {
   });
 }
 
-// ---------- Helpers ----------
-
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function fileExists(p) {
@@ -133,8 +129,6 @@ function criteriaScores(result) {
     ]),
   );
 }
-
-// ---------- Main ----------
 
 async function main() {
   const labels = await readLabels();

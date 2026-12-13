@@ -16,13 +16,12 @@ const app = express();
 
 app.disable('x-powered-by');
 // In production the app sits behind one nginx proxy; trust its X-Forwarded-For
-// so req.ip is the visitor's address (used by the password brute-force guard).
+// so req.ip is the visitor's address (used by the login brute-force guard).
 app.set('trust proxy', 1);
 app.use(express.json());
 
 app.use('/api', apiRoutes);
 
-// Unknown API routes return JSON, not the React app.
 app.use('/api', (req, res) => responseError(res, 404, 'Not found'));
 
 // In production, serve the built React app and fall back to index.html

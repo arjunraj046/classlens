@@ -1,4 +1,3 @@
-// All calls to the ClassLens API.
 // login() exchanges the password for a JWT. The token lives only in React state,
 // is passed in by the caller and is sent as "Authorization: Bearer <token>".
 

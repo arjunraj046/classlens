@@ -3,11 +3,9 @@ import { CONFIG } from '../config/config.js';
 import { runPipeline } from '../helper/pipeline.helper.js';
 import { recordAnalysisError, saveAssessment } from '../middleware/writeDB.js';
 
-// POST /api/analyze
-//
-// The token (middleware/token.js) and the upload (middleware/upload.js) are
-// handled before this runs; their errors (401, 413, 415, 400) are normal JSON responses. Once the upload is accepted, the response is a stream of
-// newline-delimited JSON (NDJSON) so the client can show real progress:
+// The token and the upload are checked before this runs (401, 413, 415, 400 as JSON).
+// After that the response is a stream of newline-delimited JSON (NDJSON), so the
+// client can show real progress:
 //
 //   {"stage":"extracting"}
 //   {"stage":"analysing","detail":"Part 1 of 4"}   (detail is optional)
@@ -21,7 +19,6 @@ import { recordAnalysisError, saveAssessment } from '../middleware/writeDB.js';
 const AI_BUSY_MESSAGE = 'The AI service is busy right now. Please wait a minute and try again.';
 const GENERIC_MESSAGE = 'The class could not be assessed. Please try again.';
 
-/** Trims a text field from the upload form; empty becomes undefined. */
 function textField(value, maxLength) {
   const text = typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
   return text || undefined;
@@ -75,7 +72,7 @@ export async function analyze(req, res) {
     console.error(`Analysis failed at ${stage}: ${err.name}: ${err.message}`);
     const busy = err.status === 429;
     const status = busy ? 429 : 500;
-    // Services attach a specific, safe message for problems the user can fix (e.g. no audio track).
+    // Helpers attach a specific, safe message for problems the user can fix (e.g. no audio track).
     const userMessage = busy ? AI_BUSY_MESSAGE : err.userMessage || GENERIC_MESSAGE;
 
     send({ type: 'error', status, error: userMessage });

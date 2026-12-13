@@ -23,7 +23,6 @@ export async function connectDb() {
     await mongoose.connection.syncIndexes().catch((err) => {
       console.warn(`MongoDB: could not create indexes (${err.message})`);
     });
-    // Log errors that happen later, after the initial connection.
     mongoose.connection.on('error', (err) => {
       console.error(`MongoDB error: ${err.message}`);
     });

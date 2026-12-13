@@ -8,7 +8,6 @@ const STAGE_LABELS = {
   saving: 'Saving result',
 };
 
-/** One failed assessment: a summary row that expands into a full explanation. */
 export default function ErrorLogCard({ entry }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
