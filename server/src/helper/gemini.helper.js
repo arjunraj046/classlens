@@ -12,7 +12,7 @@ import {
   GATES,
   REFERENCE_PROFILES,
   SCALE_GUIDE,
-} from '../config/rubric.config.js';
+} from '../config/static.config.js';
 
 // Talks to Gemini. The model never decides the final label; scoring.helper.js does that.
 //

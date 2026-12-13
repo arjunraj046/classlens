@@ -17,7 +17,7 @@ server/
   src/server.js                Entry point: Express app, routes, static client in production, MongoDB in the background
   src/config/config.js         Validated environment variables (zod) - import `CONFIG` from here
   src/config/db.config.js      Optional MongoDB connection + status
-  src/config/rubric.config.js  Criteria, weights and rating bands
+  src/config/static.config.js  Fixed assessment settings (rubric): criteria, weights, gates, rating bands
   src/model/                   Mongoose models (<name>.model.js)
   src/controller/              Request handlers (<name>.controller.js), answer via helper/response.helper.js
   src/routes/                  routes.v1.js (mounted at /api/v1) -> assessment.routes.js; healthCheck.js (/api/health)
@@ -42,7 +42,7 @@ applied at runtime). This disappears when Mozhi's web container is recreated; re
 API (versioned routes are under `/api/v1`; password-protected routes use header `x-app-password`; APP_PASSWORD is required, there is no open mode):
 - `GET /api/health` -> `{status, db: connected|disabled|error}` (public)
 - No config endpoint: the client's fixed settings (accepted extensions, upload limit, criterion labels) are in
-  `client/src/settings.js` and must match upload.js, MAX_UPLOAD_MB and rubric.config.js.
+  `client/src/settings.js` and must match upload.js, MAX_UPLOAD_MB and static.config.js.
 - `GET /api/v1/auth/check` -> 204 or 401 (used by the password screen)
 - `POST /api/v1/analyze` (multipart field `file`): 401/413/415/400 as JSON, otherwise a 200 NDJSON stream:
   `{"stage":"extracting"|"analysing"|"scoring"}` lines, then `{"type":"result","result":{...,id}}`

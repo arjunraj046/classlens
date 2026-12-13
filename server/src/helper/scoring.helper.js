@@ -6,7 +6,7 @@ import {
   MIN_COVERAGE,
   MULTIPLE_GATES_MAX_LABEL,
   RATING_BANDS,
-} from '../config/rubric.config.js';
+} from '../config/static.config.js';
 import { userError } from './helper.js';
 
 // Turns the model's per-criterion ratings into the final result.

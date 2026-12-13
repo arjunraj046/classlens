@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import { CONFIG } from '../config/config.js';
-import { PART_TARGET_SECONDS } from '../config/rubric.config.js';
+import { PART_TARGET_SECONDS } from '../config/static.config.js';
 import { extractAudio, splitAudio } from './audio.helper.js';
 import { analyseAudio, rateWholeClass } from './gemini.helper.js';
 import { formatClock, parseClock } from './helper.js';

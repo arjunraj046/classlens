@@ -57,7 +57,7 @@ matter: quiet tournament play after teaching, or a few minutes of waiting at the
 problems (conduct, stepping away, technical trouble, being unprepared) became gates. Only these lessons
 are kept; the example recordings are not part of the project.
 
-The rubric lives in one file, [server/src/config/rubric.config.js](server/src/config/rubric.config.js). The Gemini
+The rubric lives in one file, [server/src/config/static.config.js](server/src/config/static.config.js). The Gemini
 prompt, the scoring code and the labels in the interface all read from it, so they can't drift apart.
 
 ### Deterministic scoring
@@ -72,7 +72,7 @@ Good examples a 4. Code turns those ratings into the result:
 1. Calculate a weighted average of the observed criteria. Weights are re-normalised over the criteria
    that were observed.
 2. Scale that average to 0–100.
-3. Map the score to a label using the bands in `rubric.config.js`.
+3. Map the score to a label using the bands in `static.config.js`.
 4. Apply gates (below).
 
 The same ratings always produce the same label, and the thresholds are easy to audit and adjust.
@@ -132,7 +132,7 @@ Other measures:
 client/  React + Vite, Tailwind CSS v4, React Router, lucide-react
 server/  Node.js 20, Express (ES modules)
   src/server.js                entry point: Express app, routes, serves client/dist in production
-  src/config/                  config.js (env validated with zod), rubric.config.js, db.config.js (optional MongoDB)
+  src/config/                  config.js (env validated with zod), static.config.js (rubric: criteria, weights, bands), db.config.js (optional MongoDB)
   src/routes/                  routes.v1.js (/api/v1) -> assessment.routes.js; healthCheck.js (/api/health)
   src/controller/              analysis, assessment, auth, errorLog, health (<name>.controller.js)
   src/middleware/              token.js (password), rateLimit.js, validator.js, upload.js (multer → /tmp),

@@ -1,5 +1,7 @@
-// Assessment rubric: the single source of truth for the Gemini prompt, the
-// scoring code and the labels in the UI.
+// Fixed assessment settings (the "rubric", i.e. the marking scheme): what is rated,
+// the weights, the 1-5 scale, the gates and the score bands. Used by the Gemini
+// prompt (gemini.helper.js) and the scoring code (scoring.helper.js), so both
+// always use the same criteria.
 //
 // Derived from eight reviewer-labelled example classes (2 Excellent, 2 Good,
 // 2 Weak, 2 Known quality issues). Only the lessons learned are kept here; the
