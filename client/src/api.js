@@ -1,5 +1,6 @@
-// All calls to the ClassLens API. The password lives only in React state and is
-// passed in by the caller; it is sent as the x-app-password header.
+// All calls to the ClassLens API.
+// login() exchanges the password for a JWT. The token lives only in React state,
+// is passed in by the caller and is sent as "Authorization: Bearer <token>".
 
 export class ApiError extends Error {
   constructor(status, message) {
@@ -9,8 +10,8 @@ export class ApiError extends Error {
   }
 }
 
-function authHeaders(password) {
-  return { 'x-app-password': password ?? '' };
+function authHeaders(token) {
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 async function readErrorMessage(res) {
@@ -22,10 +23,10 @@ async function readErrorMessage(res) {
   }
 }
 
-async function request(path, password) {
+async function request(path, token, options = {}) {
   let res;
   try {
-    res = await fetch(path, { headers: authHeaders(password) });
+    res = await fetch(path, { ...options, headers: { ...authHeaders(token), ...options.headers } });
   } catch {
     throw new ApiError(0, null);
   }
@@ -33,32 +34,32 @@ async function request(path, password) {
   return res;
 }
 
-/** Resolves true if the password is accepted, false if it is wrong. */
-export async function checkPassword(password) {
-  try {
-    await request('/api/v1/auth/check', password);
-    return true;
-  } catch (err) {
-    if (err.status === 401) return false;
-    throw err;
-  }
+/** Resolves with a JWT; rejects with ApiError 401 (wrong password) or 429 (too many tries). */
+export async function login(password) {
+  const res = await request('/api/auth/login', null, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password }),
+  });
+  const { token } = await res.json();
+  return token;
 }
 
 /** filters: { search, label, from, to } — empty values are ignored. */
-export async function getAssessments(password, filters = {}) {
+export async function getAssessments(token, filters = {}) {
   const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
   const query = params.toString();
-  const res = await request(`/api/v1/assessments${query ? `?${query}` : ''}`, password);
+  const res = await request(`/api/assessments${query ? `?${query}` : ''}`, token);
   return res.json();
 }
 
-export async function getErrorLog(password) {
-  const res = await request('/api/v1/logs', password);
+export async function getErrorLog(token) {
+  const res = await request('/api/logs', token);
   return res.json();
 }
 
-export async function getAssessment(id, password) {
-  const res = await request(`/api/v1/assessments/${encodeURIComponent(id)}`, password);
+export async function getAssessment(id, token) {
+  const res = await request(`/api/assessments/${encodeURIComponent(id)}`, token);
   return res.json();
 }
 
@@ -71,7 +72,7 @@ export async function getAssessment(id, password) {
  * Aborting `signal` cancels the request; the server then stops processing.
  * Resolves with the result, or rejects with an ApiError (err.aborted = true if cancelled).
  */
-export function uploadForAssessment(file, password, { classTitle, classId, onUploadProgress, onStage, signal }) {
+export function uploadForAssessment(file, token, { classTitle, classId, onUploadProgress, onStage, signal }) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     let readUpTo = 0;
@@ -105,8 +106,8 @@ export function uploadForAssessment(file, password, { classTitle, classId, onUpl
       }
     }
 
-    xhr.open('POST', '/api/v1/analyze');
-    if (password) xhr.setRequestHeader('x-app-password', password);
+    xhr.open('POST', '/api/analyze');
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
 
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onUploadProgress(e.loaded / e.total);

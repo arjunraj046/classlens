@@ -16,7 +16,7 @@ function escapeRegex(text) {
 
 /**
  * Assessments newest first, summary fields only, up to 50.
- * filters: { search, label, from, to } (from middleware/validator.js). search matches
+ * filters: { search, label, from, to } (checked in controller/assessment.controller.js). search matches
  * class name or ID, case-insensitive; from/to are Dates on createdAt.
  */
 export async function fetchAssessments({ search, label, from, to } = {}) {

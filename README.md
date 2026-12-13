@@ -32,7 +32,7 @@ if Google is overloaded for a long time you may still see "AI service is busy".
   plain language what happened, the likely cause and what to do, with the technical details.
 - Lets you move between pages while an assessment runs, and cancel it. A cancelled or abandoned upload
   stops processing on the server.
-- Optionally requires a shared app password.
+- Requires a shared app password; login returns a short-lived JWT used for every request.
 
 ## Approach
 
@@ -113,7 +113,7 @@ evidence the score rests on. Treat low-coverage results with caution.
 | Logs | Error names and messages only. No prompts, model responses, transcripts or filenames. |
 | Error log | For each failed assessment: time, stage, error name and message (truncated), file size, model. No filename or content. Deleted after 30 days. |
 | Secrets | Environment variables only. `.env` is excluded from git and from the Docker image. |
-| Access | Optional shared password, sent as the `x-app-password` header, compared in constant time and kept only in the browser's memory. |
+| Access | Shared password, sent once to `POST /api/auth/login` and compared in constant time. Login returns a JWT (12 h, HS256) that is kept only in the browser's memory and sent as `Authorization: Bearer`. 10 wrong passwords per IP in 15 minutes are blocked. |
 
 Other measures:
 
@@ -133,9 +133,9 @@ client/  React + Vite, Tailwind CSS v4, React Router, lucide-react
 server/  Node.js 20, Express (ES modules)
   src/server.js                entry point: Express app, routes, serves client/dist in production
   src/config/                  config.js (env validated with zod), static.config.js (rubric: criteria, weights, bands), db.config.js (optional MongoDB)
-  src/routes/                  routes.v1.js (/api/v1) -> assessment.routes.js; healthCheck.js (/api/health)
+  src/routes/index.js          all API routes, mounted at /api
   src/controller/              analysis, assessment, auth, errorLog, health (<name>.controller.js)
-  src/middleware/              token.js (password), rateLimit.js, validator.js, upload.js (multer → /tmp),
+  src/middleware/              token.js (verifies the JWT), upload.js (multer → /tmp),
                                fetchDB.js (DB reads), writeDB.js (DB writes)
   src/helper/                  audio (ffmpeg), gemini (@google/genai), scoring, pipeline, errorExplainer
                                (<name>.helper.js); response.helper.js; helper.js (shared small functions)
@@ -145,19 +145,19 @@ Dockerfile                     stage 1 builds the client; stage 2 is node:20-sli
 docker-compose.yml             app (127.0.0.1:3001) + MongoDB (named volume) + evaluate profile
 ```
 
-**Request flow.** The browser uploads with `XMLHttpRequest` to `POST /api/v1/analyze`, which provides real
-upload progress. The password and the file size and type are checked first. The server then runs the
+**Request flow.** The browser uploads with `XMLHttpRequest` to `POST /api/analyze`, which provides real
+upload progress. The login token and the file size and type are checked first. The server then runs the
 pipeline and streams progress back as newline-delimited JSON (`extracting` → `analysing` →
 `scoring` → result). The result is saved if MongoDB is connected, and the temp files are deleted.
 
 | Endpoint | Auth | Purpose |
 | --- | --- | --- |
 | `GET /api/health` | public | `{status, db: connected \| disabled \| error}` |
-| `GET /api/v1/auth/check` | password | Checks a password (204 or 401) |
-| `POST /api/v1/analyze` | password | Upload (`file` field) and assess |
-| `GET /api/v1/assessments` | password | Latest 50 assessments; `?search=` (class name or ID), `label=`, `from=`/`to=` (YYYY-MM-DD). 503 without a database |
-| `GET /api/v1/assessments/:id` | password | One saved assessment |
-| `GET /api/v1/logs` | password | Latest 50 failed assessments, each with a plain-language explanation (503 without a database) |
+| `POST /api/auth/login` | public | `{password}` → `{token}` (JWT, 12 h); 401 wrong, 429 too many tries |
+| `POST /api/analyze` | token | Upload (`file` field) and assess |
+| `GET /api/assessments` | token | Latest 50 assessments; `?search=` (class name or ID), `label=`, `from=`/`to=` (YYYY-MM-DD). 503 without a database |
+| `GET /api/assessments/:id` | token | One saved assessment |
+| `GET /api/logs` | token | Latest 50 failed assessments, each with a plain-language explanation (503 without a database) |
 
 MongoDB is optional. Without `MONGODB_URI`, or if the database is down, assessments still work; they
 just aren't saved, and the History and Error log pages show that history is unavailable.
@@ -225,6 +225,7 @@ cd client && npm ci && npm run dev              # UI on http://localhost:5173 (p
 | `GEMINI_FALLBACK_MODEL` | no | | Second model for the last retries when the main one reports high demand, e.g. `gemini-3.5-flash-lite`. |
 | `PORT` | no | `3000` | Port the server listens on. Docker Compose pins it to 3000 inside the container. |
 | `APP_PASSWORD` | yes | | The password users enter to open the app. The server won't start without it. |
+| `JWT_SECRET` | yes | | Secret that signs login tokens; at least 32 random characters. |
 | `MAX_UPLOAD_MB` | no | `1000` | Maximum upload size in MB. Keep the nginx `client_max_body_size` at least this large, and `MAX_UPLOAD_MB` in `client/src/settings.js` the same. |
 | `MONGODB_URI` | no | | MongoDB connection string. Leave empty to run without history. Docker Compose sets it to its own `mongo` service. |
 
@@ -284,7 +285,7 @@ On a Linux host, make `results/` writable by the container user once: `sudo chow
   Busy and rate-limit errors from Gemini are retried for about a minute, the later tries on
   `GEMINI_FALLBACK_MODEL`; after that the user sees "AI service is busy".
 - **Simple access control.** There is one shared password, with no user accounts or audit log. The
-  password is kept in memory, so you enter it again after a page refresh.
+  login token is kept in memory, so you enter the password again after a page refresh or after 12 hours.
 - **History** shows up to 50 matching assessments and keeps them for 30 days.
 - **Not a replacement for human review.** Use ClassLens to prioritise and support reviewers, not to
   make decisions about teachers on its own.

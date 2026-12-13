@@ -6,10 +6,8 @@ import express from 'express';
 import { CONFIG } from './config/config.js';
 import { connectDb, disconnectDb } from './config/db.config.js';
 import { responseError } from './helper/response.helper.js';
-import healthCheckRoute from './routes/healthCheck.js';
-import v1Routes from './routes/routes.v1.js';
+import apiRoutes from './routes/index.js';
 
-const API_V1_PREFIX = '/api/v1';
 const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
 
 await removeLeftoverTempFiles();
@@ -22,9 +20,7 @@ app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(express.json());
 
-// Routes
-app.use('/api/health', healthCheckRoute); // public, used by Docker's health check
-app.use(API_V1_PREFIX, v1Routes);
+app.use('/api', apiRoutes);
 
 // Unknown API routes return JSON, not the React app.
 app.use('/api', (req, res) => responseError(res, 404, 'Not found'));

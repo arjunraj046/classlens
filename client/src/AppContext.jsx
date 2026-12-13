@@ -1,40 +1,40 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 
-// Holds the app password. It is kept only in memory: refreshing the page asks
-// for it again, and Lock forgets it.
+// Holds the login token (JWT). It is kept only in memory: refreshing the page asks
+// for the password again, and Lock forgets the token.
 
 const AppContext = createContext(null);
 
 export function AppProvider({ children }) {
-  const [password, setPassword] = useState(null);
+  const [token, setToken] = useState(null);
   const [authMessage, setAuthMessage] = useState(null);
 
-  const signIn = useCallback((value) => {
-    setPassword(value);
+  const signIn = useCallback((newToken) => {
+    setToken(newToken);
     setAuthMessage(null);
   }, []);
 
   const signOut = useCallback(() => {
-    setPassword(null);
+    setToken(null);
     setAuthMessage(null);
   }, []);
 
-  // Call when the server answers 401: go back to the password screen.
+  // Call when the server answers 401 (token missing or expired): go back to the password screen.
   const handleUnauthorized = useCallback(() => {
-    setPassword(null);
-    setAuthMessage('Your password was not accepted. Please enter it again.');
+    setToken(null);
+    setAuthMessage('Your session has expired. Please enter the password again.');
   }, []);
 
   const value = useMemo(
     () => ({
-      password,
-      unlocked: password !== null,
+      token,
+      unlocked: token !== null,
       authMessage,
       signIn,
       signOut,
       handleUnauthorized,
     }),
-    [password, authMessage, signIn, signOut, handleUnauthorized],
+    [token, authMessage, signIn, signOut, handleUnauthorized],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

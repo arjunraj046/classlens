@@ -20,8 +20,8 @@ server/
   src/config/static.config.js  Fixed assessment settings (rubric): criteria, weights, gates, rating bands
   src/model/                   Mongoose models (<name>.model.js)
   src/controller/              Request handlers (<name>.controller.js), answer via helper/response.helper.js
-  src/routes/                  routes.v1.js (mounted at /api/v1) -> assessment.routes.js; healthCheck.js (/api/health)
-  src/middleware/              token.js (x-app-password; APP_PASSWORD is required), rateLimit.js, validator.js,
+  src/routes/index.js          All API routes (mounted at /api)
+  src/middleware/              token.js (verifyToken: checks the JWT on protected routes),
                                upload.js (multer), fetchDB.js (DB reads), writeDB.js (DB writes)
   src/helper/                  audio, gemini, scoring, pipeline, errorExplainer (<name>.helper.js),
                                response.helper.js (responseSuccess/responseError), helper.js (shared small functions)
@@ -39,27 +39,27 @@ TEMPORARY: port 3001 is blocked by the OCI security list, so ClassLens is also s
 https://classlens.mozhiai.duckdns.org through Mozhi's running nginx (deploy/nginx/classlens-via-mozhi.conf,
 applied at runtime). This disappears when Mozhi's web container is recreated; re-apply with the commands in that file.
 
-API (versioned routes are under `/api/v1`; password-protected routes use header `x-app-password`; APP_PASSWORD is required, there is no open mode):
+API (protected routes need `Authorization: Bearer <JWT>` from login; APP_PASSWORD and JWT_SECRET are required, there is no open mode):
 - `GET /api/health` -> `{status, db: connected|disabled|error}` (public)
 - No config endpoint: the client's fixed settings (accepted extensions, upload limit, criterion labels) are in
   `client/src/settings.js` and must match upload.js, MAX_UPLOAD_MB and static.config.js.
-- `GET /api/v1/auth/check` -> 204 or 401 (used by the password screen)
-- `POST /api/v1/analyze` (multipart field `file`): 401/413/415/400 as JSON, otherwise a 200 NDJSON stream:
+- `POST /api/auth/login` `{password}` -> 200 `{token}` (JWT, 12 h) or 401 (public; used by the password screen)
+- `POST /api/analyze` (multipart field `file`): 401/413/415/400 as JSON, otherwise a 200 NDJSON stream:
   `{"stage":"extracting"|"analysing"|"scoring"}` lines, then `{"type":"result","result":{...,id}}`
   or `{"type":"error","status":429|500,"error":"..."}`. Contract for the helpers is in their file headers.
-- `GET /api/v1/assessments` (latest 50; filters ?search= on classTitle/classId, label, from/to YYYY-MM-DD) and `GET /api/v1/assessments/:id`: 503 without DB.
+- `GET /api/assessments` (latest 50; filters ?search= on classTitle/classId, label, from/to YYYY-MM-DD) and `GET /api/assessments/:id`: 503 without DB.
 - Upload form sends `classTitle` (required in UI) and `classId` with the file; stored on the assessment and on error records. Never derive them from the filename.
-- `GET /api/v1/logs`: latest 50 failed assessments, each with a rule-based `explanation` (helper/errorExplainer.helper.js) (model `AnalysisError`, 30-day TTL), recorded by
+- `GET /api/logs`: latest 50 failed assessments, each with a rule-based `explanation` (helper/errorExplainer.helper.js) (model `AnalysisError`, 30-day TTL), recorded by
   `recordAnalysisError` (middleware/writeDB.js) from analysis.controller.js. Never put filenames or content in these records.
-- `/api/v1/analyze` aborts the pipeline when the client disconnects (signal passed to the helpers).
-- Password guard: 10 wrong passwords per IP in 15 minutes -> 429 (`trust proxy` = 1).
+- `/api/analyze` aborts the pipeline when the client disconnects (signal passed to the helpers).
+- Login guard: 10 wrong passwords per IP in 15 minutes -> 429 (`trust proxy` = 1), in auth.controller.js.
 - After a successful analysis, `saveAssessment(result)` (middleware/writeDB.js) stores it; it never throws and returns the id or null.
 - Assessments expire after 30 days (TTL index on `createdAt`, created in `connectDb`).
 - `server/scripts/insertSampleAssessment.js` inserts one SAMPLE record for testing the UI.
 
 Pipeline: `runPipeline(path)` in `src/helper/pipeline.helper.js`: extract -> split into ~15 min parts ->
 Gemini rates parts (3 in parallel, audio sent inline) -> Gemini rates the whole class from the part findings
-(text only) -> label calculated in code. No saving. Used by `/api/v1/analyze` and by the evaluation script.
+(text only) -> label calculated in code. No saving. Used by `/api/analyze` and by the evaluation script.
 At most 2 assessments run at once (queue in pipeline.helper.js); ffmpeg runs at low priority.
 Gemini 429/5xx are retried; later tries use `GEMINI_FALLBACK_MODEL` (server and local: gemini-3.5-flash-lite).
 Server sizing: Oracle ARM, 2 cores, 12 GB, shared with Mozhi. docker-compose.yml sets cpus/mem limits,
@@ -76,7 +76,7 @@ Run in Docker with `docker compose run --rm evaluate` (mounts `./samples` read-o
 Client routes (side panel on desktop, tab row on mobile): `/` upload, `/assessment/:id` saved result,
 `/history` and `/logs` (they show an "unavailable" message when the DB is off). The running assessment lives in `AssessmentJob.jsx`
 (above the routes), so it survives page changes.
-The password is kept only in React state; any 401 returns the user to the password screen.
+The JWT is kept only in React state (never localStorage); any 401 (missing/expired token) returns the user to the password screen.
 
 - Development: run the server (`cd server && npm run dev`, port 3000) and client (`cd client && npm run dev`, port 5173). Vite proxies `/api` to `localhost:3000`.
 - Production: Express serves `client/dist` and falls back to `index.html` for React routes.

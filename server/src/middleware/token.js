@@ -1,31 +1,20 @@
-import crypto from 'node:crypto';
+import jwt from 'jsonwebtoken';
 import { CONFIG } from '../config/config.js';
 import { responseError } from '../helper/response.helper.js';
-import { clearFailures, lockoutMinutes, recordFailure } from './rateLimit.js';
 
-// Requests must send the app password in the "x-app-password" header.
-// APP_PASSWORD is required (config/config.js), so there is no open mode.
-// Too many wrong passwords from one IP are blocked by middleware/rateLimit.js.
+// Checks the JWT on every protected request.
+// The client gets the token from POST /api/auth/login and sends it as
+//   Authorization: Bearer <token>
+// Missing, invalid or expired token -> 401, and the client shows the password screen.
 
-function sha256(value) {
-  return crypto.createHash('sha256').update(value).digest();
-}
+export function verifyToken(req, res, next) {
+  const header = req.get('authorization') ?? '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
 
-export function requireAppPassword(req, res, next) {
-  const minutes = lockoutMinutes(req.ip);
-  if (minutes) {
-    return responseError(res, 429, `Too many wrong passwords. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`);
+  try {
+    jwt.verify(token, CONFIG.JWT_SECRET, { algorithms: ['HS256'] });
+    next();
+  } catch {
+    responseError(res, 401, 'Please log in again.');
   }
-
-  const provided = req.get('x-app-password') ?? '';
-  // Compare hashes so timingSafeEqual gets equal-length buffers.
-  const ok = crypto.timingSafeEqual(sha256(provided), sha256(CONFIG.APP_PASSWORD));
-
-  if (!ok) {
-    recordFailure(req.ip);
-    return responseError(res, 401, 'Invalid or missing app password.');
-  }
-
-  clearFailures(req.ip);
-  next();
 }

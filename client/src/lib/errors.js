@@ -5,7 +5,7 @@ import { formatExtensions } from './format.js';
 export function describeError(err) {
   switch (err?.status) {
     case 401:
-      return 'Incorrect password. Please enter it again.';
+      return 'Your session has expired. Please enter the password again.';
     case 413:
       return `This file is too large. The maximum upload size is ${MAX_UPLOAD_MB} MB.`;
     case 415:

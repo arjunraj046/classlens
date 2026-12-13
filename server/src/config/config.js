@@ -17,6 +17,8 @@ const envSchema = z.object({
   GEMINI_FALLBACK_MODEL: z.string().optional(),
   // Required: the server refuses to start without a password, so it can never run open.
   APP_PASSWORD: z.string({ error: 'is required' }),
+  // Signs the login tokens (JWT). Long and random, so tokens can't be forged.
+  JWT_SECRET: z.string({ error: 'is required' }).min(32, 'must be at least 32 characters'),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(1000),
   MONGODB_URI: z.string().optional(),
 });

@@ -10,7 +10,7 @@ import { RUBRIC } from '../settings.js';
 
 export default function AssessmentPage() {
   const { id } = useParams();
-  const { password, handleUnauthorized } = useApp();
+  const { token, handleUnauthorized } = useApp();
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
@@ -18,7 +18,7 @@ export default function AssessmentPage() {
     let cancelled = false;
     setResult(null);
     setError(null);
-    getAssessment(id, password)
+    getAssessment(id, token)
       .then((data) => !cancelled && setResult(data))
       .catch((err) => {
         if (cancelled) return;
@@ -32,7 +32,7 @@ export default function AssessmentPage() {
     return () => {
       cancelled = true;
     };
-  }, [id, password, handleUnauthorized]);
+  }, [id, token, handleUnauthorized]);
 
   return (
     <div className="space-y-6">

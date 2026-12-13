@@ -22,7 +22,7 @@ const IDLE = {
 };
 
 export function AssessmentJobProvider({ children }) {
-  const { password, handleUnauthorized } = useApp();
+  const { token, handleUnauthorized } = useApp();
   const [job, setJob] = useState(IDLE);
   const abortRef = useRef(null);
 
@@ -55,7 +55,7 @@ export function AssessmentJobProvider({ children }) {
     setJob((j) => ({ ...j, status: 'working', stage: 'uploading', stageDetail: null, uploadProgress: 0, error: null }));
 
     try {
-      const result = await uploadForAssessment(job.file, password, {
+      const result = await uploadForAssessment(job.file, token, {
         classTitle: job.classTitle.trim(),
         classId: job.classId.trim(),
         signal: controller.signal,
@@ -75,7 +75,7 @@ export function AssessmentJobProvider({ children }) {
     } finally {
       abortRef.current = null;
     }
-  }, [job.file, job.classTitle, job.classId, password, handleUnauthorized]);
+  }, [job.file, job.classTitle, job.classId, token, handleUnauthorized]);
 
   const value = {
     ...job,

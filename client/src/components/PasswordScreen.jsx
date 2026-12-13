@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Aperture, Loader2, Lock } from 'lucide-react';
-import { checkPassword } from '../api.js';
+import { login } from '../api.js';
 import { useApp } from '../AppContext.jsx';
 import ErrorAlert from './ErrorAlert.jsx';
 
@@ -16,18 +16,11 @@ export default function PasswordScreen() {
     setChecking(true);
     setError(null);
     try {
-      if (await checkPassword(value)) {
-        signIn(value);
-      } else {
-        setError('Incorrect password. Please try again.');
-        setChecking(false);
-      }
+      signIn(await login(value));
     } catch (err) {
-      setError(
-        err.status === 429
-          ? err.serverMessage || 'Too many wrong passwords. Please wait and try again.'
-          : 'Could not reach the server. Please try again.',
-      );
+      if (err.status === 401) setError('Incorrect password. Please try again.');
+      else if (err.status === 429) setError(err.serverMessage || 'Too many wrong passwords. Please wait and try again.');
+      else setError('Could not reach the server. Please try again.');
       setChecking(false);
     }
   }

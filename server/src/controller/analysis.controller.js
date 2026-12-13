@@ -3,11 +3,10 @@ import { CONFIG } from '../config/config.js';
 import { runPipeline } from '../helper/pipeline.helper.js';
 import { recordAnalysisError, saveAssessment } from '../middleware/writeDB.js';
 
-// POST /api/v1/analyze
+// POST /api/analyze
 //
-// The password (middleware/token.js), the upload (middleware/upload.js) and the
-// class name/ID (middleware/validator.js) are handled before this runs; their
-// errors (401, 413, 415, 400) are normal JSON responses. Once the upload is accepted, the response is a stream of
+// The token (middleware/token.js) and the upload (middleware/upload.js) are
+// handled before this runs; their errors (401, 413, 415, 400) are normal JSON responses. Once the upload is accepted, the response is a stream of
 // newline-delimited JSON (NDJSON) so the client can show real progress:
 //
 //   {"stage":"extracting"}
@@ -22,10 +21,19 @@ import { recordAnalysisError, saveAssessment } from '../middleware/writeDB.js';
 const AI_BUSY_MESSAGE = 'The AI service is busy right now. Please wait a minute and try again.';
 const GENERIC_MESSAGE = 'The class could not be assessed. Please try again.';
 
+/** Trims a text field from the upload form; empty becomes undefined. */
+function textField(value, maxLength) {
+  const text = typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
+  return text || undefined;
+}
+
 export async function analyze(req, res) {
   const uploadPath = req.file.path;
   // Entered by the user to identify the class (the filename is never used).
-  const { classInfo } = req;
+  const classInfo = {
+    classTitle: textField(req.body?.classTitle, 120),
+    classId: textField(req.body?.classId, 40),
+  };
   const startedAt = Date.now();
   let stage = 'uploading';
   let stageDetail;
