@@ -12,7 +12,7 @@ const LABEL_FILTERS = ['Excellent', 'Good', 'Average', 'Poor'];
 const EMPTY_FILTERS = { search: '', label: '', from: '', to: '' };
 
 export default function HistoryPage() {
-  const { config, password, handleUnauthorized } = useApp();
+  const { password, handleUnauthorized } = useApp();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [search, setSearch] = useState(''); // what's typed; applied after a short pause
   const [items, setItems] = useState(null);
@@ -34,13 +34,13 @@ export default function HistoryPage() {
       .catch((err) => {
         if (cancelled) return;
         if (err.status === 401) return handleUnauthorized();
-        setError(describeError(err, config));
+        setError(describeError(err));
       })
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [filters, password, config, handleUnauthorized]);
+  }, [filters, password, handleUnauthorized]);
 
   const filtered = Boolean(filters.search || filters.label || filters.from || filters.to);
   const update = (patch) => setFilters((f) => ({ ...f, ...patch }));

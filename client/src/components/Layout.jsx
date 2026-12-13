@@ -6,13 +6,12 @@ import { STAGES } from './ProgressStages.jsx';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Assess', icon: Upload, end: true },
-  { to: '/history', label: 'History', icon: History, needsDb: true },
-  { to: '/logs', label: 'Error log', icon: ScrollText, needsDb: true },
+  { to: '/history', label: 'History', icon: History },
+  { to: '/logs', label: 'Error log', icon: ScrollText },
 ];
 
 export default function Layout({ children }) {
-  const { config, signOut } = useApp();
-  const items = NAV_ITEMS.filter((item) => !item.needsDb || config.historyEnabled);
+  const { signOut } = useApp();
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -24,7 +23,7 @@ export default function Layout({ children }) {
         </Link>
 
         <nav className="flex-1 space-y-1 px-3">
-          {items.map((item) => (
+          {NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -44,14 +43,12 @@ export default function Layout({ children }) {
         </nav>
 
         <div className="space-y-3 border-t border-slate-200 px-5 py-4">
-          {config.passwordRequired && (
-            <button
-              onClick={signOut}
-              className="flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900"
-            >
-              <Lock className="h-4 w-4" /> Lock
-            </button>
-          )}
+          <button
+            onClick={signOut}
+            className="flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900"
+          >
+            <Lock className="h-4 w-4" /> Lock
+          </button>
           <p className="text-xs leading-relaxed text-slate-500">
             Recordings are processed temporarily and deleted straight away. They are never stored.
           </p>
@@ -66,15 +63,13 @@ export default function Layout({ children }) {
               <Aperture className="h-6 w-6 text-indigo-600" />
               <span className="text-lg font-semibold tracking-tight">ClassLens</span>
             </Link>
-            {config.passwordRequired && (
-              <button onClick={signOut} title="Lock" className="rounded-md p-2 text-slate-500 hover:bg-slate-100">
-                <Lock className="h-4 w-4" />
-                <span className="sr-only">Lock</span>
-              </button>
-            )}
+            <button onClick={signOut} title="Lock" className="rounded-md p-2 text-slate-500 hover:bg-slate-100">
+              <Lock className="h-4 w-4" />
+              <span className="sr-only">Lock</span>
+            </button>
           </div>
           <nav className="flex gap-1 overflow-x-auto px-3 pb-2">
-            {items.map((item) => (
+            {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}

@@ -2,7 +2,8 @@ import fs from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { GoogleGenAI, FileState, createPartFromBase64, createPartFromUri, createUserContent } from '@google/genai';
 import { z } from 'zod';
-import { env } from '../config/env.js';
+import { CONFIG } from '../config/config.js';
+import { formatClock } from './helper.js';
 import {
   CALIBRATION_NOTES,
   CLASS_CONTEXT,
@@ -11,9 +12,9 @@ import {
   GATES,
   REFERENCE_PROFILES,
   SCALE_GUIDE,
-} from '../config/rubric.js';
+} from '../config/rubric.config.js';
 
-// Talks to Gemini. The model never decides the final label; scoringService does that.
+// Talks to Gemini. The model never decides the final label; scoring.helper.js does that.
 //
 //   analyseAudio(audioPath, { mimeType, part, parts, startSeconds, durationSeconds, signal })
 //     Rates one part of the class (audio) against every criterion and gate.
@@ -29,18 +30,10 @@ import {
 // audio goes through the Files API and is deleted straight after the request.
 // Busy / overloaded errors are retried briefly; if they persist, err.status = 429.
 
-const ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+const ai = new GoogleGenAI({ apiKey: CONFIG.GEMINI_API_KEY });
 const MAX_FILE_WAIT_MS = 2 * 60 * 1000;
 // Requests are limited to 20 MB; base64 adds a third, so send up to 14 MB inline.
 const MAX_INLINE_BYTES = 14 * 1024 * 1024;
-
-function clock(totalSeconds) {
-  const s = Math.max(0, Math.round(totalSeconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = String(s % 60).padStart(2, '0');
-  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${String(m).padStart(2, '0')}:${sec}`;
-}
 
 // ---------- Part analysis (audio) ----------
 
@@ -64,8 +57,8 @@ function buildPartPrompt({ part, parts, startSeconds, durationSeconds }) {
     .join('\n');
   const context =
     parts > 1
-      ? `This audio is part ${part} of ${parts} of one class, covering ${clock(startSeconds)} to ` +
-        `${clock(startSeconds + durationSeconds)} of the full recording. Judge only this part; the whole ` +
+      ? `This audio is part ${part} of ${parts} of one class, covering ${formatClock(startSeconds)} to ` +
+        `${formatClock(startSeconds + durationSeconds)} of the full recording. Judge only this part; the whole ` +
         'class is rated afterwards from all parts. Classes move through phases (warm-up, teaching, practice, ' +
         'games). If this part has no teaching segment, set concept_teaching to not observed instead of scoring ' +
         'it low, and judge structure only by whether this phase is purposeful.'
@@ -294,7 +287,7 @@ async function generateJson(contents, responseJsonSchema, zodSchema, signal) {
   let model;
   for (const [index, attempt] of ATTEMPTS.entries()) {
     if (attempt.waitMs) await sleep(attempt.waitMs, null, { signal });
-    model = (attempt.fallback && env.GEMINI_FALLBACK_MODEL) || env.GEMINI_MODEL;
+    model = (attempt.fallback && CONFIG.GEMINI_FALLBACK_MODEL) || CONFIG.GEMINI_MODEL;
     try {
       response = await ai.models.generateContent({ model, contents, config });
       break;

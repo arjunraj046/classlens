@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { userError } from './helper.js';
 
 // Extracts the audio track from an uploaded recording with ffmpeg.
 //
@@ -10,18 +11,13 @@ import path from 'node:path';
 // 16 kbps mono internally, so higher quality would only cost upload time.
 // The output is a temp file in os.tmpdir(); the caller deletes it in a finally block.
 //
-// Contract (used by pipelineService):
+// Contract (used by pipeline.helper.js):
 //   extractAudio(inputPath, { signal }) -> Promise<{ path, mimeType, durationSeconds }>
 //   ffmpeg is killed and its output deleted if `signal` aborts.
 
 const MIME_TYPE = 'audio/mpeg';
-
-/** Error the user can understand; err.userMessage is shown instead of the generic message. */
-function userError(message, userMessage) {
-  const err = new Error(message);
-  err.userMessage = userMessage;
-  return err;
-}
+const PART_MARGIN_SECONDS = 2;
+const MIN_PART_SECONDS = 5;
 
 /** Runs a command and resolves with stdout; rejects with the end of stderr on failure. */
 function run(command, args, signal) {
@@ -87,7 +83,9 @@ export async function splitAudio(audio, targetSeconds, { signal } = {}) {
     return [{ path: audio.path, startSeconds: 0, durationSeconds: total }];
   }
 
-  const partSeconds = Math.ceil(total / count);
+  // A small margin, so the last fraction of a second (MP3 padding, rounding) stays
+  // in the last part instead of becoming an extra, empty part.
+  const partSeconds = Math.ceil(total / count) + PART_MARGIN_SECONDS;
   const prefix = path.join(os.tmpdir(), `classlens-${crypto.randomUUID()}-part`);
   try {
     await run(
@@ -109,6 +107,11 @@ export async function splitAudio(audio, targetSeconds, { signal } = {}) {
   for (const file of files) {
     const partPath = path.join(dir, file);
     const seconds = (await durationSeconds(partPath, signal)) ?? partSeconds;
+    if (seconds < MIN_PART_SECONDS && parts.length > 0) {
+      // Safety net: never send a few seconds of leftover audio as its own part.
+      await fs.rm(partPath, { force: true });
+      continue;
+    }
     parts.push({ path: partPath, startSeconds: start, durationSeconds: seconds });
     start += seconds;
   }

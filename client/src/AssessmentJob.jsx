@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { uploadForAssessment } from './api.js';
 import { useApp } from './AppContext.jsx';
 import { describeError } from './lib/errors.js';
+import { ACCEPTED_EXTENSIONS, MAX_UPLOAD_MB } from './settings.js';
 
 // Holds the current assessment above the pages, so it keeps running (and its
 // result is kept) while the user moves between pages inside the app.
@@ -21,7 +22,7 @@ const IDLE = {
 };
 
 export function AssessmentJobProvider({ children }) {
-  const { config, password, handleUnauthorized } = useApp();
+  const { password, handleUnauthorized } = useApp();
   const [job, setJob] = useState(IDLE);
   const abortRef = useRef(null);
 
@@ -36,16 +37,16 @@ export function AssessmentJobProvider({ children }) {
   const selectFile = useCallback(
     (file) => {
       const ext = `.${file.name.split('.').pop()}`.toLowerCase();
-      if (!config.acceptedExtensions.includes(ext)) {
-        setJob({ ...IDLE, error: describeError({ status: 415 }, config) });
-      } else if (file.size > config.maxUploadMb * 1024 * 1024) {
-        setJob({ ...IDLE, error: describeError({ status: 413 }, config) });
+      if (!ACCEPTED_EXTENSIONS.includes(ext)) {
+        setJob({ ...IDLE, error: describeError({ status: 415 }) });
+      } else if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+        setJob({ ...IDLE, error: describeError({ status: 413 }) });
       } else {
         // Keep any class details already typed in.
         setJob((j) => ({ ...IDLE, file, classTitle: j.classTitle, classId: j.classId }));
       }
     },
-    [config],
+    [],
   );
 
   const start = useCallback(async () => {
@@ -69,12 +70,12 @@ export function AssessmentJobProvider({ children }) {
         setJob((j) => ({ ...j, status: 'idle' }));
         handleUnauthorized();
       } else {
-        setJob((j) => ({ ...j, status: 'idle', error: describeError(err, config) }));
+        setJob((j) => ({ ...j, status: 'idle', error: describeError(err) }));
       }
     } finally {
       abortRef.current = null;
     }
-  }, [job.file, job.classTitle, job.classId, password, config, handleUnauthorized]);
+  }, [job.file, job.classTitle, job.classId, password, handleUnauthorized]);
 
   const value = {
     ...job,

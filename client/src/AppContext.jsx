@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 
-// Holds the server config and the app password. The password is kept only in
-// memory: refreshing the page asks for it again.
+// Holds the app password. It is kept only in memory: refreshing the page asks
+// for it again, and Lock forgets it.
 
 const AppContext = createContext(null);
 
-export function AppProvider({ config, children }) {
+export function AppProvider({ children }) {
   const [password, setPassword] = useState(null);
   const [authMessage, setAuthMessage] = useState(null);
 
@@ -27,15 +27,14 @@ export function AppProvider({ config, children }) {
 
   const value = useMemo(
     () => ({
-      config,
       password,
-      unlocked: !config.passwordRequired || password !== null,
+      unlocked: password !== null,
       authMessage,
       signIn,
       signOut,
       handleUnauthorized,
     }),
-    [config, password, authMessage, signIn, signOut, handleUnauthorized],
+    [password, authMessage, signIn, signOut, handleUnauthorized],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

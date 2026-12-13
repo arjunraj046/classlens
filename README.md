@@ -57,7 +57,7 @@ matter: quiet tournament play after teaching, or a few minutes of waiting at the
 problems (conduct, stepping away, technical trouble, being unprepared) became gates. Only these lessons
 are kept; the example recordings are not part of the project.
 
-The rubric lives in one file, [server/src/config/rubric.js](server/src/config/rubric.js). The Gemini
+The rubric lives in one file, [server/src/config/rubric.config.js](server/src/config/rubric.config.js). The Gemini
 prompt, the scoring code and the labels in the interface all read from it, so they can't drift apart.
 
 ### Deterministic scoring
@@ -72,7 +72,7 @@ Good examples a 4. Code turns those ratings into the result:
 1. Calculate a weighted average of the observed criteria. Weights are re-normalised over the criteria
    that were observed.
 2. Scale that average to 0–100.
-3. Map the score to a label using the bands in `rubric.js`.
+3. Map the score to a label using the bands in `rubric.config.js`.
 4. Apply gates (below).
 
 The same ratings always produce the same label, and the thresholds are easy to audit and adjust.
@@ -130,21 +130,22 @@ Other measures:
 
 ```
 client/  React + Vite, Tailwind CSS v4, React Router, lucide-react
-server/  Node.js 20, Express (ES modules), MVC
-  server.js                    entry point
-  src/app.js                   Express app; serves client/dist in production
-  src/config/                  env.js (validated with zod), rubric.js, db.js (optional MongoDB)
-  src/middleware/              requireAppPassword, upload (multer → /tmp)
-  src/controllers/             health, config, analyze, assessments
-  src/services/                audioService (ffmpeg), geminiService (@google/genai),
-                               scoringService, pipelineService, assessmentService (DB)
-  src/models/Assessment.js     Mongoose model with a 30-day TTL index
+server/  Node.js 20, Express (ES modules)
+  src/server.js                entry point: Express app, routes, serves client/dist in production
+  src/config/                  config.js (env validated with zod), rubric.config.js, db.config.js (optional MongoDB)
+  src/routes/                  routes.v1.js (/api/v1) -> assessment.routes.js; healthCheck.js (/api/health)
+  src/controller/              analysis, assessment, auth, errorLog, health (<name>.controller.js)
+  src/middleware/              token.js (password), rateLimit.js, validator.js, upload.js (multer → /tmp),
+                               fetchDB.js (DB reads), writeDB.js (DB writes)
+  src/helper/                  audio (ffmpeg), gemini (@google/genai), scoring, pipeline, errorExplainer
+                               (<name>.helper.js); response.helper.js; helper.js (shared small functions)
+  src/model/                   assessment.model.js, errorLog.model.js (Mongoose, 30-day TTL)
   scripts/                     evaluate.js, insertSampleAssessment.js
 Dockerfile                     stage 1 builds the client; stage 2 is node:20-slim + ffmpeg
 docker-compose.yml             app (127.0.0.1:3001) + MongoDB (named volume) + evaluate profile
 ```
 
-**Request flow.** The browser uploads with `XMLHttpRequest` to `POST /api/analyze`, which provides real
+**Request flow.** The browser uploads with `XMLHttpRequest` to `POST /api/v1/analyze`, which provides real
 upload progress. The password and the file size and type are checked first. The server then runs the
 pipeline and streams progress back as newline-delimited JSON (`extracting` → `analysing` →
 `scoring` → result). The result is saved if MongoDB is connected, and the temp files are deleted.
@@ -152,15 +153,14 @@ pipeline and streams progress back as newline-delimited JSON (`extracting` → `
 | Endpoint | Auth | Purpose |
 | --- | --- | --- |
 | `GET /api/health` | public | `{status, db: connected \| disabled \| error}` |
-| `GET /api/config` | public | Whether a password is required, whether history is enabled, upload limits, rubric labels |
-| `GET /api/auth/check` | password | Checks a password (204 or 401) |
-| `POST /api/analyze` | password | Upload (`file` field) and assess |
-| `GET /api/assessments` | password | Latest 50 assessments; `?search=` (class name or ID), `label=`, `from=`/`to=` (YYYY-MM-DD). 503 without a database |
-| `GET /api/assessments/:id` | password | One saved assessment |
-| `GET /api/logs` | password | Latest 50 failed assessments, each with a plain-language explanation (503 without a database) |
+| `GET /api/v1/auth/check` | password | Checks a password (204 or 401) |
+| `POST /api/v1/analyze` | password | Upload (`file` field) and assess |
+| `GET /api/v1/assessments` | password | Latest 50 assessments; `?search=` (class name or ID), `label=`, `from=`/`to=` (YYYY-MM-DD). 503 without a database |
+| `GET /api/v1/assessments/:id` | password | One saved assessment |
+| `GET /api/v1/logs` | password | Latest 50 failed assessments, each with a plain-language explanation (503 without a database) |
 
 MongoDB is optional. Without `MONGODB_URI`, or if the database is down, assessments still work; they
-just aren't saved, and the History and Error log pages are hidden.
+just aren't saved, and the History and Error log pages show that history is unavailable.
 
 ## Running with Docker
 
@@ -224,8 +224,8 @@ cd client && npm ci && npm run dev              # UI on http://localhost:5173 (p
 | `GEMINI_MODEL` | yes | | Gemini model name, e.g. `gemini-3.1-flash-lite`. Must accept audio input. |
 | `GEMINI_FALLBACK_MODEL` | no | | Second model for the last retries when the main one reports high demand, e.g. `gemini-3.5-flash-lite`. |
 | `PORT` | no | `3000` | Port the server listens on. Docker Compose pins it to 3000 inside the container. |
-| `APP_PASSWORD` | no | | If set, the app asks for this password before anything else. |
-| `MAX_UPLOAD_MB` | no | `1000` | Maximum upload size in MB. Keep the nginx `client_max_body_size` at least this large. |
+| `APP_PASSWORD` | yes | | The password users enter to open the app. The server won't start without it. |
+| `MAX_UPLOAD_MB` | no | `1000` | Maximum upload size in MB. Keep the nginx `client_max_body_size` at least this large, and `MAX_UPLOAD_MB` in `client/src/settings.js` the same. |
 | `MONGODB_URI` | no | | MongoDB connection string. Leave empty to run without history. Docker Compose sets it to its own `mongo` service. |
 
 The server checks these at startup and exits with a clear message if a required one is missing.

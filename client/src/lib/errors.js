@@ -1,14 +1,15 @@
+import { ACCEPTED_EXTENSIONS, MAX_UPLOAD_MB } from '../settings.js';
 import { formatExtensions } from './format.js';
 
 /** Turns an ApiError into a clear message for the user. */
-export function describeError(err, config = {}) {
+export function describeError(err) {
   switch (err?.status) {
     case 401:
       return 'Incorrect password. Please enter it again.';
     case 413:
-      return `This file is too large. The maximum upload size is ${config.maxUploadMb} MB.`;
+      return `This file is too large. The maximum upload size is ${MAX_UPLOAD_MB} MB.`;
     case 415:
-      return `This file type isn't supported. Please upload one of: ${formatExtensions(config.acceptedExtensions)}.`;
+      return `This file type isn't supported. Please upload one of: ${formatExtensions(ACCEPTED_EXTENSIONS)}.`;
     case 429:
       // Either the AI is rate-limited or too many wrong passwords; the server says which.
       return err.serverMessage || 'The AI service is busy right now. Please wait a minute and try again.';

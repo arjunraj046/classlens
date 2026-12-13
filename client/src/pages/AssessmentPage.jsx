@@ -6,10 +6,11 @@ import { useApp } from '../AppContext.jsx';
 import { describeError } from '../lib/errors.js';
 import ErrorAlert from '../components/ErrorAlert.jsx';
 import ResultView from '../components/ResultView.jsx';
+import { RUBRIC } from '../settings.js';
 
 export default function AssessmentPage() {
   const { id } = useParams();
-  const { config, password, handleUnauthorized } = useApp();
+  const { password, handleUnauthorized } = useApp();
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
@@ -25,24 +26,22 @@ export default function AssessmentPage() {
         setError(
           err.status === 404
             ? 'This assessment was not found. It may have expired: results are kept for 30 days.'
-            : describeError(err, config),
+            : describeError(err),
         );
       });
     return () => {
       cancelled = true;
     };
-  }, [id, password, config, handleUnauthorized]);
+  }, [id, password, handleUnauthorized]);
 
   return (
     <div className="space-y-6">
-      {config.historyEnabled && (
-        <Link
-          to="/history"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to history
-        </Link>
-      )}
+      <Link
+        to="/history"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+      >
+        <ArrowLeft className="h-4 w-4" /> Back to history
+      </Link>
 
       {error && <ErrorAlert>{error}</ErrorAlert>}
 
@@ -52,7 +51,7 @@ export default function AssessmentPage() {
         </p>
       )}
 
-      {result && <ResultView result={result} rubric={config.rubric} />}
+      {result && <ResultView result={result} rubric={RUBRIC} />}
     </div>
   );
 }

@@ -12,8 +12,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runPipeline } from '../src/services/pipelineService.js';
-import { env } from '../src/config/env.js';
+import { runPipeline } from '../src/helper/pipeline.helper.js';
+import { CONFIG } from '../src/config/config.js';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SAMPLES_DIR = path.resolve(process.env.SAMPLES_DIR || path.join(projectRoot, 'samples'));
@@ -139,7 +139,7 @@ function criteriaScores(result) {
 async function main() {
   const labels = await readLabels();
   console.log(`ClassLens evaluation: ${labels.length} labelled file(s) in ${SAMPLES_DIR}`);
-  console.log(`Model: ${env.GEMINI_MODEL}. Waiting ${DELAY_BETWEEN_FILES_MS / 1000}s between files.\n`);
+  console.log(`Model: ${CONFIG.GEMINI_MODEL}. Waiting ${DELAY_BETWEEN_FILES_MS / 1000}s between files.\n`);
 
   const results = [];
 
@@ -193,7 +193,7 @@ async function main() {
   const outPath = path.join(RESULTS_DIR, 'eval.json');
   await fs.writeFile(
     outPath,
-    `${JSON.stringify({ createdAt: new Date().toISOString(), model: env.GEMINI_MODEL, summary, results }, null, 2)}\n`,
+    `${JSON.stringify({ createdAt: new Date().toISOString(), model: CONFIG.GEMINI_MODEL, summary, results }, null, 2)}\n`,
   );
   console.log(`\nSaved ${outPath}`);
 }

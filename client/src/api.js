@@ -10,7 +10,7 @@ export class ApiError extends Error {
 }
 
 function authHeaders(password) {
-  return password ? { 'x-app-password': password } : {};
+  return { 'x-app-password': password ?? '' };
 }
 
 async function readErrorMessage(res) {
@@ -33,15 +33,10 @@ async function request(path, password) {
   return res;
 }
 
-export async function fetchConfig() {
-  const res = await request('/api/config');
-  return res.json();
-}
-
 /** Resolves true if the password is accepted, false if it is wrong. */
 export async function checkPassword(password) {
   try {
-    await request('/api/auth/check', password);
+    await request('/api/v1/auth/check', password);
     return true;
   } catch (err) {
     if (err.status === 401) return false;
@@ -53,17 +48,17 @@ export async function checkPassword(password) {
 export async function getAssessments(password, filters = {}) {
   const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
   const query = params.toString();
-  const res = await request(`/api/assessments${query ? `?${query}` : ''}`, password);
+  const res = await request(`/api/v1/assessments${query ? `?${query}` : ''}`, password);
   return res.json();
 }
 
 export async function getErrorLog(password) {
-  const res = await request('/api/logs', password);
+  const res = await request('/api/v1/logs', password);
   return res.json();
 }
 
 export async function getAssessment(id, password) {
-  const res = await request(`/api/assessments/${encodeURIComponent(id)}`, password);
+  const res = await request(`/api/v1/assessments/${encodeURIComponent(id)}`, password);
   return res.json();
 }
 
@@ -110,7 +105,7 @@ export function uploadForAssessment(file, password, { classTitle, classId, onUpl
       }
     }
 
-    xhr.open('POST', '/api/analyze');
+    xhr.open('POST', '/api/v1/analyze');
     if (password) xhr.setRequestHeader('x-app-password', password);
 
     xhr.upload.onprogress = (e) => {

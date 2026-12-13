@@ -1,9 +1,10 @@
 import fs from 'node:fs/promises';
-import { env } from '../config/env.js';
-import { PART_TARGET_SECONDS } from '../config/rubric.js';
-import { extractAudio, splitAudio } from './audioService.js';
-import { analyseAudio, rateWholeClass } from './geminiService.js';
-import { calculateScore, combineParts } from './scoringService.js';
+import { CONFIG } from '../config/config.js';
+import { PART_TARGET_SECONDS } from '../config/rubric.config.js';
+import { extractAudio, splitAudio } from './audio.helper.js';
+import { analyseAudio, rateWholeClass } from './gemini.helper.js';
+import { formatClock, parseClock } from './helper.js';
+import { calculateScore, combineParts } from './scoring.helper.js';
 
 // Tuned for a small shared server (2 CPU cores, also running another app):
 // ffmpeg work is CPU-bound, so at most MAX_ACTIVE_ASSESSMENTS run at once and the
@@ -74,7 +75,7 @@ export async function runPipeline(inputPath, { onStage = () => {}, signal } = {}
       ...calculateScore(combined),
       durationSeconds: audio.durationSeconds,
       // Usually one model; two if the fallback answered for some parts.
-      model: [...new Set(parts.map((p) => p.analysis.model ?? env.GEMINI_MODEL))].join(', '),
+      model: [...new Set(parts.map((p) => p.analysis.model ?? CONFIG.GEMINI_MODEL))].join(', '),
       // Per-part scores, for the evaluation script only (not saved or sent to the browser).
       partScores: parts.map((p) => ({
         from: formatClock(p.startSeconds),
@@ -198,21 +199,6 @@ async function addWholeClassRating(combined, parts, signal) {
 }
 
 // ---------- Timestamps ----------
-
-function parseClock(text) {
-  const match = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(String(text).trim());
-  if (!match) return null;
-  const [, h = '0', m, s] = match;
-  return Number(h) * 3600 + Number(m) * 60 + Number(s);
-}
-
-function formatClock(totalSeconds) {
-  const s = Math.max(0, Math.round(totalSeconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = String(s % 60).padStart(2, '0');
-  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${String(m).padStart(2, '0')}:${sec}`;
-}
 
 /** Converts timestamps relative to a part into timestamps in the full recording. */
 function shiftTimestamps(analysis, offsetSeconds, partNumber) {

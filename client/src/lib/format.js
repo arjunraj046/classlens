@@ -33,7 +33,7 @@ export function formatExtensions(extensions = []) {
   return extensions.map((ext) => ext.replace('.', '').toUpperCase()).join(', ');
 }
 
-/** Human-readable label for a criterion key, using the server's rubric when available. */
+/** Human-readable label for a criterion key, using the rubric in settings.js when it knows the key. */
 export function criterionLabel(key, rubric) {
   const match = rubric?.criteria?.find((c) => c.key === key);
   if (match) return match.label;

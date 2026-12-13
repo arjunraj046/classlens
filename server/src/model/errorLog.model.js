@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { RETENTION_DAYS } from './Assessment.js';
+import { RETENTION_DAYS } from './assessment.model.js';
 
 // One record per failed assessment, shown on the Error log page.
 // Never store filenames, recordings or transcripts here: only what went wrong and where.

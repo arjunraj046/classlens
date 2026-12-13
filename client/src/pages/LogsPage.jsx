@@ -7,7 +7,7 @@ import ErrorAlert from '../components/ErrorAlert.jsx';
 import ErrorLogCard from '../components/ErrorLogCard.jsx';
 
 export default function LogsPage() {
-  const { config, password, handleUnauthorized } = useApp();
+  const { password, handleUnauthorized } = useApp();
   const [entries, setEntries] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -19,11 +19,11 @@ export default function LogsPage() {
       setEntries(await getErrorLog(password));
     } catch (err) {
       if (err.status === 401) return handleUnauthorized();
-      setError(describeError(err, config));
+      setError(describeError(err));
     } finally {
       setLoading(false);
     }
-  }, [password, config, handleUnauthorized]);
+  }, [password, handleUnauthorized]);
 
   useEffect(() => {
     load();

@@ -1,13 +1,13 @@
 import fs from 'node:fs/promises';
-import { env } from '../config/env.js';
-import { runPipeline } from '../services/pipelineService.js';
-import { saveAssessment } from '../services/assessmentService.js';
-import { recordAnalysisError } from '../services/errorLogService.js';
+import { CONFIG } from '../config/config.js';
+import { runPipeline } from '../helper/pipeline.helper.js';
+import { recordAnalysisError, saveAssessment } from '../middleware/writeDB.js';
 
-// POST /api/analyze
+// POST /api/v1/analyze
 //
-// Upload errors (401, 413, 415, 400) are returned as normal JSON responses
-// before this runs. Once the upload is accepted, the response is a stream of
+// The password (middleware/token.js), the upload (middleware/upload.js) and the
+// class name/ID (middleware/validator.js) are handled before this runs; their
+// errors (401, 413, 415, 400) are normal JSON responses. Once the upload is accepted, the response is a stream of
 // newline-delimited JSON (NDJSON) so the client can show real progress:
 //
 //   {"stage":"extracting"}
@@ -22,19 +22,10 @@ import { recordAnalysisError } from '../services/errorLogService.js';
 const AI_BUSY_MESSAGE = 'The AI service is busy right now. Please wait a minute and try again.';
 const GENERIC_MESSAGE = 'The class could not be assessed. Please try again.';
 
-/** Trims a text field from the upload form; empty becomes undefined. */
-function textField(value, maxLength) {
-  const text = typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
-  return text || undefined;
-}
-
 export async function analyze(req, res) {
   const uploadPath = req.file.path;
   // Entered by the user to identify the class (the filename is never used).
-  const classInfo = {
-    classTitle: textField(req.body?.classTitle, 120),
-    classId: textField(req.body?.classId, 40),
-  };
+  const { classInfo } = req;
   const startedAt = Date.now();
   let stage = 'uploading';
   let stageDetail;
@@ -91,7 +82,7 @@ export async function analyze(req, res) {
       userMessage,
       fileSizeMb: Math.round((req.file.size / (1024 * 1024)) * 10) / 10,
       secondsBeforeFailure: Math.round((Date.now() - startedAt) / 100) / 10,
-      model: env.GEMINI_MODEL,
+      model: CONFIG.GEMINI_MODEL,
     });
   } finally {
     clearInterval(heartbeat);

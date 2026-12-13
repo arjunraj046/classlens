@@ -15,7 +15,8 @@ const envSchema = z.object({
   GEMINI_MODEL: z.string({ error: 'is required' }),
   // Used for the last retries when GEMINI_MODEL is overloaded ("high demand").
   GEMINI_FALLBACK_MODEL: z.string().optional(),
-  APP_PASSWORD: z.string().optional(),
+  // Required: the server refuses to start without a password, so it can never run open.
+  APP_PASSWORD: z.string({ error: 'is required' }),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(1000),
   MONGODB_URI: z.string().optional(),
 });
@@ -36,4 +37,4 @@ if (!result.success) {
   process.exit(1);
 }
 
-export const env = Object.freeze(result.data);
+export const CONFIG = Object.freeze(result.data);

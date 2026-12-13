@@ -6,7 +6,8 @@ import {
   MIN_COVERAGE,
   MULTIPLE_GATES_MAX_LABEL,
   RATING_BANDS,
-} from '../config/rubric.js';
+} from '../config/rubric.config.js';
+import { userError } from './helper.js';
 
 // Turns the model's per-criterion ratings into the final result.
 // Deterministic: the same ratings always give the same score and label.
@@ -64,12 +65,6 @@ export function combineParts(parts) {
     strengths: unique(parts.map((p) => p.analysis.strengths)),
     improvements: unique(parts.map((p) => p.analysis.improvements)),
   };
-}
-
-function userError(message, userMessage) {
-  const err = new Error(message);
-  err.userMessage = userMessage;
-  return err;
 }
 
 function labelForScore(scoreOutOf100) {

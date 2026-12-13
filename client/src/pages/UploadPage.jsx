@@ -1,15 +1,14 @@
 import { Link } from 'react-router';
 import { CheckCircle2, FileVideo, RotateCcw, X } from 'lucide-react';
-import { useApp } from '../AppContext.jsx';
 import { useAssessmentJob } from '../AssessmentJob.jsx';
 import { formatBytes } from '../lib/format.js';
 import Dropzone from '../components/Dropzone.jsx';
 import ErrorAlert from '../components/ErrorAlert.jsx';
 import ProgressStages from '../components/ProgressStages.jsx';
 import ResultView from '../components/ResultView.jsx';
+import { ACCEPTED_EXTENSIONS, MAX_UPLOAD_MB, RUBRIC } from '../settings.js';
 
 export default function UploadPage() {
-  const { config } = useApp();
   const job = useAssessmentJob();
 
   if (job.status === 'done' && job.result) {
@@ -24,8 +23,8 @@ export default function UploadPage() {
             <RotateCcw className="h-4 w-4" /> Assess another class
           </button>
         </div>
-        <SavedNotice id={job.result.id} historyEnabled={config.historyEnabled} />
-        <ResultView result={job.result} rubric={config.rubric} />
+        <SavedNotice id={job.result.id} />
+        <ResultView result={job.result} rubric={RUBRIC} />
       </div>
     );
   }
@@ -127,8 +126,8 @@ export default function UploadPage() {
         </section>
       ) : (
         <Dropzone
-          acceptedExtensions={config.acceptedExtensions}
-          maxUploadMb={config.maxUploadMb}
+          acceptedExtensions={ACCEPTED_EXTENSIONS}
+          maxUploadMb={MAX_UPLOAD_MB}
           onFile={job.selectFile}
         />
       )}
@@ -156,7 +155,7 @@ function Field({ id, label, required, value, onChange, ...props }) {
   );
 }
 
-function SavedNotice({ id, historyEnabled }) {
+function SavedNotice({ id }) {
   if (id) {
     return (
       <p className="flex items-center gap-2 text-sm text-slate-600">
@@ -170,9 +169,7 @@ function SavedNotice({ id, historyEnabled }) {
   }
   return (
     <p className="text-sm text-slate-500">
-      {historyEnabled
-        ? 'This result could not be saved to history. Copy anything you need before leaving the page.'
-        : 'History is disabled, so this result is not saved. Copy anything you need before leaving the page.'}
+      This result could not be saved to history. Copy anything you need before leaving the page.
     </p>
   );
 }

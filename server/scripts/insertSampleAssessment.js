@@ -6,8 +6,8 @@
 //
 // Contains no real class data. Expires after 30 days like any other record.
 
-import { connectDb, disconnectDb, isDbConnected } from '../src/config/db.js';
-import { saveAssessment } from '../src/services/assessmentService.js';
+import { connectDb, disconnectDb, isDbConnected } from '../src/config/db.config.js';
+import { saveAssessment } from '../src/middleware/writeDB.js';
 
 const sample = {
   label: 'Good',
